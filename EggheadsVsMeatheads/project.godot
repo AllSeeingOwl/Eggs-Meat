@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Eggheads vs Meatheads"
-run/main_scene="res://main.tscn"
+run/main_scene="res://music.tscn"
 config/features=PackedStringArray("4.2", "GL Compatibility")
 
 [autoload]

@@ -101,6 +101,15 @@ func _build_all() -> void:
 	sounds.respawn = _tone(600, 1200, 0.12, "sine", 0.35)
 	sounds.free = _mix([_tone(300, 900, 0.18, "square", 0.25), _tone(450, 1350, 0.18, "sine", 0.3)])
 	sounds.tick = _tone(1000, 1000, 0.05, "sine", 0.35)
+	# Riff-Raff Records: vinyl scratch (DJ Meathead) and the FORTISSIMO blast.
+	sounds.scratch = _mix([_wobble(900, 300, 0.25, 22.0, 0.35), _noise(0.25, 0.7, 0.1, 0.45)])
+	sounds.blast = _mix([_tone(110, 55, 0.6, "square", 0.6), _tone(220, 110, 0.6, "saw", 0.35), _noise(0.4, 0.3, 0.0, 0.5)])
+	# Steam-Powered Press: saw, ligature fuse, press stamp, gear jam, rejected block.
+	sounds.saw = _mix([_wobble(1600, 1300, 0.4, 40.0, 0.3), _noise(0.4, 0.8, 0.05, 0.35)])
+	sounds.fuse = _mix([_noise(0.3, 0.5, 0.2, 0.4), _delay(_bell(660, 0.6, 0.5), 0.12)])
+	sounds.press = _mix([_tone(80, 40, 0.4, "sine", 1.0), _noise(0.12, 0.6, 0.0, 0.5), _delay(_noise(0.6, 0.25, 0.3, 0.35), 0.15)])
+	sounds.jam = _mix([_tone(300, 120, 0.12, "square", 0.5), _delay(_tone(260, 90, 0.2, "square", 0.5), 0.13), _noise(0.4, 0.4, 0.0, 0.3)])
+	sounds.reject = _mix([_tone(180, 120, 0.15, "square", 0.45), _noise(0.08, 0.6, 0.0, 0.4)])
 	# End of round.
 	sounds.win = _sequence([523.3, 659.3, 784.0, 1046.5], 0.13, "square", 0.45, 0.5)
 	sounds.lose = _sequence([392.0, 329.6, 261.6, 196.0], 0.2, "saw", 0.45, 0.6)

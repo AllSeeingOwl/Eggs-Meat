@@ -11,6 +11,7 @@ extends TypingStation
 func _ready() -> void:
 	super._ready()
 	add_to_group("forge")
+	add_to_group("objective")
 
 func contains_block(block: Node3D) -> bool:
 	return trigger_area.overlaps_body(block)

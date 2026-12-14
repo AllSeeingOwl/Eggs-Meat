@@ -1,0 +1,55 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://jukebox.gd" id="1_jb"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_jb"]
+albedo_color = Color(0.75, 0.2, 0.55, 1)
+emission_enabled = true
+emission = Color(1, 0.4, 0.8, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="BoxMesh" id="Mesh_jb"]
+material = SubResource("Mat_jb")
+size = Vector3(2.4, 3, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="Mat_top"]
+albedo_color = Color(1, 0.85, 0.3, 1)
+emission_enabled = true
+emission = Color(1, 0.7, 0.2, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_top"]
+material = SubResource("Mat_top")
+top_radius = 1.2
+bottom_radius = 1.2
+height = 1.4
+
+[sub_resource type="BoxShape3D" id="Shape_jb"]
+size = Vector3(2.4, 3, 1.4)
+
+[node name="Jukebox" type="Node3D"]
+script = ExtResource("1_jb")
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Cabinet" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("Mesh_jb")
+
+[node name="Dome" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 3, 0)
+mesh = SubResource("Mesh_top")
+
+[node name="Collider" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Collider"]
+shape = SubResource("Shape_jb")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+billboard = 1
+no_depth_test = true
+pixel_size = 0.012
+modulate = Color(1, 0.75, 0.95, 1)
+outline_size = 16
+font_size = 96

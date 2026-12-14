@@ -1,7 +1,8 @@
 extends RigidBody3D
 ## The fragile scholar. One Egghead is the keyboard player; the rest are simple
-## bots that push foundry blocks toward the forge and scatter when the Meathead
-## gets close. Eggheads CRACK when hit by a charge (respawn after a delay) and are
+## bots that scatter when the Meathead gets close and otherwise do the level's
+## grunt work: push any block that reports needs_push() toward its push_goal(),
+## or, with nothing to push, crowd the level's "crowd_spot" nodes (turntables). Eggheads CRACK when hit by a charge (respawn after a delay) and are
 ## STUNNED when yeeted into a wall or belly-flopped.
 
 signal cracked(egghead)
@@ -27,6 +28,8 @@ var is_cracked: bool = false
 var speed_multiplier: float = 1.0 ## Set by Allegro tiles.
 var slam_immune: bool = false ## Set by Obsidian tiles.
 var anchored: bool = false ## Set by Adagio tiles: can't be grabbed or charged down.
+var hushed: bool = false ## Set by Piano tiles: the Meathead can't find (target or grab) us.
+var inked: bool = false ## Standing in press ink: slowed.
 var spawn_point: Vector3
 
 var _body_material: StandardMaterial3D
@@ -37,6 +40,9 @@ var _bot_wander := Vector3.ZERO
 var _bot_retarget: float = 0.0
 var _bot_target_block: Node3D = null
 var _bot_courage: float = 1.0
+var _bot_spot: Node3D = null ## Crowd spot (e.g. a turntable) we're heading for.
+var _bot_spot_offset := Vector3.ZERO
+var _bot_spot_timer: float = 0.0
 
 func is_egghead() -> bool:
 	return true
@@ -60,6 +66,9 @@ func set_greased(val: bool) -> void:
 	is_greased = val
 	linear_damp = 0.0 if is_greased else BASE_DAMP
 
+func _restore_color() -> void:
+	_body_material.albedo_color = Color(PLAYER_COLOR if is_player else BOT_COLOR, 0.3 if hushed else 1.0)
+
 func set_thrown(val: bool) -> void:
 	is_thrown = val
 
@@ -70,11 +79,19 @@ func set_held(val: bool) -> void:
 	if val:
 		is_typing = false
 
+func set_hushed(val: bool) -> void:
+	hushed = val
+	_body_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if val else BaseMaterial3D.TRANSPARENCY_DISABLED
+	_body_material.albedo_color.a = 0.3 if val else 1.0
+
+func set_inked(val: bool) -> void:
+	inked = val
+
 func can_be_targeted() -> bool:
 	return not is_cracked and not is_held
 
 func can_be_grabbed() -> bool:
-	return can_be_targeted() and not anchored
+	return can_be_targeted() and not anchored and not hushed
 
 func _physics_process(delta: float) -> void:
 	if is_cracked:
@@ -90,7 +107,7 @@ func _physics_process(delta: float) -> void:
 	if stun_timer > 0.0:
 		stun_timer -= delta
 		if stun_timer <= 0.0:
-			_body_material.albedo_color = PLAYER_COLOR if is_player else BOT_COLOR
+			_restore_color()
 		return
 
 	if is_typing:
@@ -109,7 +126,7 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(direction.normalized() * move_force * speed_multiplier)
 
 	var flat := Vector3(linear_velocity.x, 0, linear_velocity.z)
-	var limit := max_speed * speed_multiplier
+	var limit := max_speed * speed_multiplier * (0.45 if inked else 1.0)
 	if flat.length() > limit and not is_thrown:
 		flat = flat.normalized() * limit
 		linear_velocity = Vector3(flat.x, linear_velocity.y, flat.z)
@@ -138,7 +155,7 @@ func apply_stun(duration: float, knockback: Vector3) -> void:
 	if is_cracked:
 		return
 	is_typing = false
-	_body_material.albedo_color = STUN_COLOR
+	_body_material.albedo_color = Color(STUN_COLOR, _body_material.albedo_color.a)
 	stun_timer = max(stun_timer, duration)
 	apply_impulse(knockback)
 
@@ -167,6 +184,8 @@ func _respawn() -> void:
 	speed_multiplier = 1.0
 	slam_immune = false
 	anchored = false
+	set_hushed(false)
+	inked = false
 	set_greased(false)
 	_body_material.albedo_color = PLAYER_COLOR if is_player else BOT_COLOR
 	global_position = spawn_point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
@@ -205,42 +224,78 @@ func _bot_direction(delta: float) -> Vector3:
 		_bot_target_block = _pick_block()
 		_bot_wander = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 
-	var forge := get_tree().get_first_node_in_group("forge") as Node3D
-	if _bot_target_block == null or forge == null:
-		return _bot_wander
+	if _bot_target_block == null:
+		return _bot_crowd_direction()
 
+	var goal: Vector3 = _bot_target_block.push_goal()
 	var block_pos := _bot_target_block.global_position
-	var to_forge := forge.global_position - block_pos
-	to_forge.y = 0
-	to_forge = to_forge.normalized()
-	# Get behind the block (opposite side from the forge), then shove it forward.
-	var push_spot := block_pos - to_forge * 1.3
+	var to_goal := goal - block_pos
+	to_goal.y = 0
+	to_goal = to_goal.normalized()
+	# Get behind the block (opposite side from its goal), then shove it forward.
+	var push_spot := block_pos - to_goal * 1.3
+	# Never aim for a spot behind a wall: from inside the arena the push slides
+	# the block along the wall instead of pinning it there.
+	push_spot.x = clampf(push_spot.x, -18.6, 18.6)
+	push_spot.z = clampf(push_spot.z, -18.6, 18.6)
+	var push_dir := block_pos - push_spot
+	push_dir.y = 0
+	if push_dir.length() > 0.1:
+		to_goal = push_dir.normalized()
 	var to_spot := push_spot - global_position
 	to_spot.y = 0
 	if to_spot.length() > 0.6:
 		# Path around the block instead of through it.
 		var to_block := block_pos - global_position
 		to_block.y = 0
-		if to_block.length() < 1.6 and to_block.normalized().dot(to_forge) < 0.3:
-			to_spot += to_forge.cross(Vector3.UP) * 1.5
+		if to_block.length() < 1.6 and to_block.normalized().dot(to_goal) < 0.3:
+			to_spot += to_goal.cross(Vector3.UP) * 1.5
 		return to_spot.normalized()
-	return to_forge
+	return to_goal
 
-func _block_needs_pushing(block: Node3D) -> bool:
-	if block == null or not is_instance_valid(block):
+## Nothing to push: go and stand on a crowd spot (a turntable), favouring the
+## ones that need help most. Stand still once there.
+func _bot_crowd_direction() -> Vector3:
+	var spots := get_tree().get_nodes_in_group("crowd_spot")
+	if spots.is_empty():
+		return _bot_wander
+	_bot_spot_timer -= get_physics_process_delta_time()
+	if _bot_spot == null or not is_instance_valid(_bot_spot) or _bot_spot_timer <= 0.0:
+		_bot_spot_timer = randf_range(4.0, 8.0)
+		var best: Node3D = null
+		var best_score := INF
+		for sp in spots:
+			var score: float = global_position.distance_to(sp.global_position) * 0.15 + sp.crowd_need() * -4.0 + randf_range(0, 3)
+			if score < best_score:
+				best_score = score
+				best = sp
+		if best != _bot_spot:
+			_bot_spot = best
+			var a := randf() * TAU
+			_bot_spot_offset = Vector3(cos(a), 0, sin(a)) * randf_range(0.3, 1.8)
+	var to := _bot_spot.global_position + _bot_spot_offset - global_position
+	to.y = 0
+	return to.normalized() if to.length() > 0.4 else Vector3.ZERO
+
+## Untyped on purpose: the block may have been freed (fused, printed).
+func _block_needs_pushing(block) -> bool:
+	if not is_instance_valid(block) or not block.is_inside_tree():
 		return false
-	if block.get("is_locked"):
-		return false
-	var forge = get_tree().get_first_node_in_group("forge")
-	return forge == null or not forge.contains_block(block)
+	return block.needs_push()
 
 func _pick_block() -> Node3D:
+	# Spread out: a block already claimed by other bots is less attractive, and
+	# one with 3 pushers is full (a mob pushing from every side goes nowhere).
+	var claimed := {}
+	for e in get_tree().get_nodes_in_group("egghead"):
+		if e != self and is_instance_valid(e._bot_target_block):
+			claimed[e._bot_target_block] = claimed.get(e._bot_target_block, 0) + 1
 	var best: Node3D = null
 	var best_d := INF
 	for b in get_tree().get_nodes_in_group("block"):
-		if not _block_needs_pushing(b):
+		if not _block_needs_pushing(b) or claimed.get(b, 0) >= 3:
 			continue
-		var d := global_position.distance_to(b.global_position) + randf_range(0, 6)
+		var d: float = global_position.distance_to(b.global_position) + randf_range(0, 6) + claimed.get(b, 0) * 6.0
 		if d < best_d:
 			best_d = d
 			best = b

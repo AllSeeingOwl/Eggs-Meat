@@ -1,12 +1,55 @@
 # Eggheads vs. Meatheads — Proof of Concept
 
-A playable grey-box slice of the design docs in this repo: **"The Foundry of Force"**.
+A playable grey-box slice of the design docs in this repo: three levels, picked from the title screen,
+that go from a warm-up to the most ambitious idea in the docs.
+
+| Level | Tier | Subject | What it shows |
+|---|---|---|---|
+| **Riff-Raff Records** | Basic | Music | The core idea in 30 seconds: stand somewhere, type the term, something happens. |
+| **The Foundry of Force** | Standard | Engineering & Law | The full PoC loop: objective, Meathead disruption, and the law writs as counter-play. |
+| **The Steam-Powered Press** | Advanced | Printing & History | "Invisible Education" at its strongest: you physically *do* what the word means. |
+
+![Title screen: pick a level (Up/Down), how-to-play for that level, and the Meathead's Firewall](docs/title-screen.png)
+
+### Riff-Raff Records (basic)
+
+![Riff-Raff Records: the DJ is scratching a turntable, so the player sees CADENZA backwards](docs/music.png)
+
+Play **6 records** on the Victory Jukebox before **2:30**. Eggheads standing on a **turntable** spin it up
+(the more of them, the faster). Once it's at full speed, step on and type the music term
+(CRESCENDO, STACCATO, CADENZA…) to play a record. Each term's meaning flashes as you play it.
+
+The Meathead is **the DJ**: standing on a turntable **scratches** it. It spins down, and for a few seconds
+whoever is typing there sees the word **backwards** (`AZNEDAC`). The words still have to be typed the right way round.
+
+| Term | Effect |
+|---|---|
+| **FORTISSIMO** (speaker, type it) | Sound blast: the DJ drops whoever it holds, is blown back and stunned |
+| **PIANO** (pale tile) | Hushed: the Meathead can't find you (AI won't target you, nobody can grab you) |
+| **ALLEGRO** / **ADAGIO** (tiles) | Fast / slow but grab- and charge-proof |
+
+### The Steam-Powered Press (advanced)
+
+![The Steam-Powered Press: the player types LIGATURE on the anvil to fuse F and I; the kerned T is at the saw](docs/press.png)
+
+Print **2 pamphlets** before **5:00**. Each pamphlet is a word (FIAT, WAFT, FLAW) cast as giant letter blocks
+in the **type case**. Push them into the **chase** (the press bed) and each one snaps into its slot. Two
+blocks in every word teach a printing concept by being physically awkward:
+
+- **Kerning:** a letter with a red spur (the T in FI**A·T**) has an overhang that collides with its
+  neighbour, so the chase throws it back out. Push it through the **mortising saw** to notch it, and then it fits.
+- **Ligature:** two purple halves (F + I) are too fragile alone; the chase rejects them. Push **both** onto the
+  **anvil** and type `LIGATURE` to cast them as one heavier, unbreakable block that fills two slots.
+
+With the chase full, type the printing term at the **press lever** (PLATEN, QUOIN, FRISKET…) and the platen
+slams down. The Meathead is **the Luddite**: leaning on the **gearbox** jams the press for a while and
+sprays **ink** that slows Eggheads. **HABEAS CORPUS** and **OBSIDIAN** carry over from the Foundry.
+
+### The Foundry of Force (standard)
 
 ![A round in progress: two blocks tempered, the player typing at the Forge with the No Vowels firewall on, the Meathead greasing the Forge](docs/screenshot.png)
 
-![Title screen: how to play, the learning mechanics, and the Meathead's Firewall choice](docs/title-screen.png)
-
-It covers the scope set out in *Proof of Concept Readiness Assessment.txt*:
+The original proof of concept. It covers the scope set out in *Proof of Concept Readiness Assessment.txt*:
 
 | PoC requirement | What's in the build |
 |---|---|
@@ -15,7 +58,7 @@ It covers the scope set out in *Proof of Concept Readiness Assessment.txt*:
 | One Meathead disruption | **Charge** (cracks Eggheads), **belly-flop** (area stun), **grab & yeet** (wall splat = stun), **grease spill** |
 | Stealth-learning mechanics | **HABEAS CORPUS** terminal: type the writ to free a captured Egghead, stun the Meathead and raise a barrier. **SUBPOENA** podium: type it to drag the Meathead across the arena to the Witness Stand and pin it there. Tiles: **ALLEGRO** (fast), **ADAGIO** (slow but grab- and charge-proof), **OBSIDIAN** (immune to belly-flop). |
 | Pre-match Firewall | On the title screen the Meathead side picks **OPEN BOOK** (no sabotage) or **NO VOWELS**: every word Eggheads must type is shown with A/E/I/O/U blanked out (`F_LCR_M`), so they have to know it. |
-| Title / how-to-play | The game opens paused on a title screen explaining both sides, the learning mechanics, and the Firewall choice. |
+| Title / how-to-play | The game opens paused on a title screen with the level menu, explaining both sides, the learning mechanics, and the Firewall choice for the selected level. |
 | Fragile vs clumsy physics | Eggheads crack and respawn in the Library after 4s. The Meathead has deliberately delayed input, sluggish turning while charging, and is winded after a belly-flop. |
 | Scoring | Eggheads: blocks tempered (IQ). Meathead: **Heat** from cracks, yeets, splats and flops. |
 | Feedback | Synthesized sound effects for every action and a trauma-based screen shake that scales with impact (cracks, splats and belly-flops hit hardest). |
@@ -33,8 +76,10 @@ when they touch its controls:
 
 `F3` toggles screen shake · `F4` mutes sound.
 
-**Title screen:** Left/Right picks the Meathead's Firewall, `Enter` / `Space` / gamepad `A` starts.
-After a round: `R` for a rematch (same Firewall, skips the title), `T` back to the title screen.
+**Title screen:** Up/Down picks the level, Left/Right picks the Meathead's Firewall, `Enter` / `Space` / gamepad `A` starts.
+After a round: `R` for a rematch (same level and Firewall, skips the title), `T` back to the title screen.
+
+Every level uses the same controls. The Firewall (OPEN BOOK / NO VOWELS) works in all of them.
 
 ## Running it
 
@@ -49,16 +94,28 @@ The project uses the **Compatibility** renderer so the same build runs on deskto
 
 ## Tests
 
-The headless test suite loads the real `main.tscn` and steps physics, covering grab/yeet/wall-splat,
-charge-crack/respawn, belly-flop vs Obsidian, Allegro, grease, Habeas Corpus, Esc-to-cancel, the forge
-win condition, the timer loss, struggle-free, Subpoena, Adagio, the No Vowels firewall, the title-screen
-flow, sound synthesis, screen shake, and a 40-second AI-vs-bots soak:
+The headless test suite loads the real level scenes and steps physics. It covers:
+
+- **Foundry:** grab/yeet/wall-splat, charge-crack/respawn, belly-flop vs Obsidian, Allegro, grease, Habeas Corpus,
+  Esc-to-cancel, the forge win condition, the timer loss, struggle-free, Subpoena, Adagio, the No Vowels firewall.
+- **Everywhere:** the title screen and level select, the glossary covering every term, sound synthesis, screen shake.
+- **Music:** turntable spin-up and playing, the DJ's backwards scratch, Fortissimo, Piano, and the win.
+- **Press:** kerning at the saw, fusing a ligature on the anvil, printing both pamphlets to win, the gearbox jam
+  and ink, stray type returning to the case.
+- **Soaks:** a 40-second AI-vs-bots soak per level.
 
 ```bash
 cd EggheadsVsMeatheads && godot --headless --fixed-fps 60 -s res://tests/test_suite.gd
 ```
 
 Run a subset with `TESTS=test_grease,test_timer_expiry` in front of that command.
+
+`tests/balance_sim.gd` is a tuning tool, not a test: it plays a whole round with the AI Meathead, the bots and a
+"perfect typist" player, and prints when each point is scored:
+
+```bash
+cd EggheadsVsMeatheads && LEVEL=res://press.tscn SEED=3 godot --headless --fixed-fps 60 -s res://tests/balance_sim.gd
+```
 
 ## Web build / CI
 
@@ -70,16 +127,23 @@ Web build and publishes it to GitHub Pages. In the repo settings, set Pages' sou
 
 | File | Role |
 |---|---|
-| `main.tscn` / `game.gd` | Match controller: spawning, timer, score/Heat, HUD, win/lose, restart |
+| `music.tscn`, `main.tscn`, `press.tscn` | The three levels (`main.tscn` is the Foundry). Each sets `game.gd`'s exports: goal, clock, wording |
+| `game.gd` | Match controller shared by every level: spawning, timer, score/Heat, HUD, win/lose, level switching, restart |
+| `levels.gd` | Level menu entries (name, tier, how-to-play text) and the glossary of every term's meaning |
 | `egghead.gd` | Player + bot Egghead: movement, crack/respawn, stun, grease, being held, bot AI |
 | `meathead.gd` | Meathead: clumsy movement, charge, grab/yeet, grease, belly-flop, AI |
 | `typing_station.gd` | Shared "stand here and type" logic |
-| `title_screen.gd` | Title / how-to-play screen and the Firewall picker |
+| `title_screen.gd` | Title screen: level menu, how-to-play for the selected level, Firewall picker |
 | `terminal.gd` | HABEAS CORPUS terminal |
 | `subpoena_station.gd`, `witness_stand.tscn` | SUBPOENA podium and where it sends the Meathead |
-| `forge.gd`, `foundry_block.gd` | The objective |
-| `effect_tile.gd` | ALLEGRO / ADAGIO / OBSIDIAN floor tiles |
-| `grease_spill.gd` | Meathead grease |
+| `forge.gd`, `foundry_block.gd` | Foundry objective |
+| `turntable.gd`, `jukebox.gd` | Riff-Raff Records objective and the DJ's scratch |
+| `fortissimo_station.gd` | FORTISSIMO speaker |
+| `press_machine.gd`, `press_lever.gd` | The press: pamphlets, the chase, printing, the gearbox jam |
+| `type_block.gd` | Letter blocks (plain, kern, ligature half, fused ligature) |
+| `mortise_saw.gd`, `ligature_anvil.gd` | Kerning and Ligature stations |
+| `effect_tile.gd` | ALLEGRO / ADAGIO / OBSIDIAN / PIANO floor tiles |
+| `grease_spill.gd` | Meathead grease, and the press's ink |
 | `controls.gd` | Autoload that defines every input binding |
 | `sfx.gd` | Autoload that synthesizes all sound effects at startup (no audio files) |
 | `camera.gd` | Arena camera with screen shake (`add_trauma`) |
@@ -88,5 +152,7 @@ Web build and publishes it to GitHub Pages. In the repo settings, set Pages' sou
 ## Not in the PoC (deliberately)
 
 Online multiplayer (44 players), hardware detection, the rest of the "Pick Your Poison" firewall options,
-progression/unboxing, and the other learning modules. The input, station and tile scripts are built
-so those can be added without rework.
+progression/unboxing, the 5-level gauntlet (levels are picked from a menu for now), and the other learning
+modules. Adding a level means a scene that uses `game.gd` plus an entry in `levels.gd`. Bots push anything in
+the `block` group toward its `push_goal()`, or stand on `crowd_spot` nodes. The Meathead AI harasses near
+`objective` nodes and sabotages `meathead_lure` nodes.
