@@ -4,8 +4,11 @@ extends Area3D
 ##   OBSIDIAN (geology): Eggheads standing here ignore the Meathead's belly-flop slam.
 ##   ADAGIO   (music):   Eggheads standing here are slow but heavy: they can't be
 ##                       grabbed, and a charging Meathead bounces off them.
+##   PIANO    (music):   Eggheads standing here are hushed (faded): the Meathead
+##                       AI can't find them and nobody can grab them. A blind
+##                       charge or belly-flop still hurts.
 
-enum Kind { ALLEGRO, OBSIDIAN, ADAGIO }
+enum Kind { ALLEGRO, OBSIDIAN, ADAGIO, PIANO }
 
 @export var kind: Kind = Kind.ALLEGRO
 @export var speed_bonus: float = 1.8
@@ -28,6 +31,9 @@ func _ready() -> void:
 		Kind.ADAGIO:
 			mat.albedo_color = Color(0.45, 0.25, 0.12)
 			label.text = "ADAGIO <<\n(slow, heavy: grab-proof)"
+		Kind.PIANO:
+			mat.albedo_color = Color(0.85, 0.88, 0.95)
+			label.text = "PIANO  pp\n(hushed: can't be found)"
 	$MeshInstance3D.material_override = mat
 
 func _on_enter(body: Node) -> void:
@@ -39,6 +45,7 @@ func _on_enter(body: Node) -> void:
 		Kind.ADAGIO:
 			body.speed_multiplier = adagio_speed
 			body.anchored = true
+		Kind.PIANO: body.set_hushed(true)
 
 func _on_exit(body: Node) -> void:
 	if not body.has_method("is_egghead"):
@@ -49,3 +56,4 @@ func _on_exit(body: Node) -> void:
 		Kind.ADAGIO:
 			body.speed_multiplier = 1.0
 			body.anchored = false
+		Kind.PIANO: body.set_hushed(false)

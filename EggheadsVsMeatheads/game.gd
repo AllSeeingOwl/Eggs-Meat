@@ -1,25 +1,35 @@
 extends Node3D
-## Round controller for the PoC match: "The Foundry of Force".
-##   Eggheads win by tempering BLOCKS_TO_WIN iron blocks in the Forge.
+## Round controller shared by every level (Riff-Raff Records, The Foundry of
+## Force, The Steam-Powered Press). Each level scene uses this script and sets
+## the exports below; level objects report progress with add_score().
+##   Eggheads win by reaching `goal` before the clock runs out.
 ##   The Meathead wins by running out the clock; it earns Heat for chaos.
 ## Spawns 1 player Egghead + bots (the 10:1 ratio, scaled down) and builds the HUD.
-## The first round opens on the title / how-to-play screen (game paused behind it),
-## where the Meathead side picks a pre-match Firewall. R rematches straight away
-## with the same Firewall; T goes back to the title screen.
+## The first round opens on the title / level-select screen (game paused behind
+## it), where you pick a level and the Meathead side picks a pre-match Firewall.
+## R rematches straight away with the same Firewall; T goes back to the title.
 
+@export var level_id: String = "foundry" ## Key into Levels.LIST.
+@export var level_title: String = "THE FOUNDRY OF FORCE"
 @export var round_time: float = 180.0
-@export var blocks_to_win: int = 5
+@export var goal: int = 5
+@export var score_label: String = "IQ (blocks)" ## Short label for the HUD.
+@export var score_noun: String = "Blocks tempered" ## For the end screen.
+@export_multiline var intro_message: String = "Push iron blocks into the FORGE, then type to temper them!"
 @export var bot_count: int = 9
 @export var block_count: int = 8
 @export var egghead_scene: PackedScene = preload("res://egghead.tscn")
 @export var block_scene: PackedScene = preload("res://foundry_block.tscn")
 @export var show_title: bool = true ## Tests turn this off to start immediately.
 @export var rng_seed: int = 0 ## Non-zero = reproducible match (tests); 0 = random.
+@export var switch_scenes: bool = true ## Tests turn this off: picking another level only emits level_switch_requested.
+
+signal level_switch_requested(scene_path: String)
 
 const LIBRARY_SPAWN := Vector3(-15, 0.7, 12) # Where Eggheads (re)spawn.
 
 var time_left: float
-var blocks_locked: int = 0
+var score: int = 0
 var heat: int = 0
 var round_active: bool = false
 var round_clock: float = 0.0 ## Seconds since the round started.
@@ -44,12 +54,16 @@ var _hud_help: Label
 var _hud_end: Label
 var _flash_timer: float = 0.0
 
-func _ready() -> void:
-	add_to_group("game")
+## Seed here, not in _ready: child level objects (e.g. the press casting its
+## type) use randomness in their own _ready, which runs before ours.
+func _enter_tree() -> void:
 	if rng_seed != 0:
 		seed(rng_seed)
 	else:
 		randomize()
+
+func _ready() -> void:
+	add_to_group("game")
 	time_left = round_time
 	_build_hud()
 
@@ -57,7 +71,7 @@ func _ready() -> void:
 	for i in bot_count:
 		var p := LIBRARY_SPAWN + Vector3((i % 3) * 1.6 + 1.5, 0, -(i / 3) * 1.6 - 1.5)
 		_spawn_egghead(false, p)
-	for i in block_count:
+	for i in block_count: # Foundry iron blocks (other levels set block_count = 0).
 		var b := block_scene.instantiate()
 		add_child(b)
 		b.global_position = Vector3(-10 + i * 3.0 + randf_range(-0.8, 0.8), 0.6, randf_range(-12, -4))
@@ -68,13 +82,27 @@ func _ready() -> void:
 
 	if show_title and not Engine.get_meta(META_SKIP_TITLE, false):
 		title_screen = preload("res://title_screen.gd").new()
-		title_screen.start_requested.connect(start_round)
+		title_screen.level_index = Levels.index_of(level_id)
+		title_screen.start_requested.connect(_on_title_start)
 		add_child(title_screen)
 		_hud_help.visible = false # The title screen explains the controls.
 		get_tree().paused = true
 	else:
 		start_round(Engine.get_meta(META_FIREWALL, "NONE"))
 	Engine.set_meta(META_SKIP_TITLE, false)
+
+## Title screen "start": either begin this level, or load the one picked.
+func _on_title_start(chosen_level: String, chosen_firewall: String) -> void:
+	if chosen_level == level_id:
+		start_round(chosen_firewall)
+		return
+	var path: String = Levels.LIST[Levels.index_of(chosen_level)].scene
+	Engine.set_meta(META_SKIP_TITLE, true)
+	Engine.set_meta(META_FIREWALL, chosen_firewall)
+	level_switch_requested.emit(path)
+	if switch_scenes:
+		get_tree().paused = false
+		get_tree().change_scene_to_file(path)
 
 func start_round(chosen_firewall: String = "NONE") -> void:
 	firewall = chosen_firewall
@@ -90,7 +118,7 @@ func start_round(chosen_firewall: String = "NONE") -> void:
 	if firewall == "NO_VOWELS":
 		flash("FIREWALL: NO VOWELS!  The words are missing their vowels...", 5.0)
 	else:
-		flash("Push iron blocks into the FORGE, then type to temper them!", 5.0)
+		flash(intro_message, 5.0)
 	SoundFX.play_sfx("respawn", 0.0, 0.0)
 
 func _spawn_egghead(is_player: bool, pos: Vector3) -> Node3D:
@@ -137,12 +165,22 @@ func _process(delta: float) -> void:
 
 # --- Events reported by gameplay objects -----------------------------------
 
-func on_block_locked(_block: Node3D, word: String) -> void:
-	blocks_locked += 1
+## One step toward the Eggheads' goal. `term` is the word that earned it: its
+## meaning is flashed under the message (the "Rosetta Stone").
+func add_score(term: String, message: String) -> void:
+	if not round_active:
+		return
+	score += 1
 	juice("lock", 0.2)
-	flash("%s! Block tempered (%d/%d)" % [word, blocks_locked, blocks_to_win])
-	if blocks_locked >= blocks_to_win:
+	var text := "%s (%d/%d)" % [message, score, goal]
+	if Levels.meaning(term) != "":
+		text += "\n" + Levels.rosetta(term)
+	flash(text, 3.0)
+	if score >= goal:
 		end_round("EGGHEADS")
+
+func on_block_locked(_block: Node3D, word: String) -> void:
+	add_score(word, "%s! Block tempered" % word)
 
 func on_egghead_cracked(e: Node3D) -> void:
 	juice("crack", 0.55 if e == player else 0.35)
@@ -172,7 +210,7 @@ func end_round(who: String) -> void:
 	juice("win" if who == "EGGHEADS" else "lose", 0.3)
 	for s in get_tree().get_nodes_in_group("station"):
 		s.stop_typing()
-	_hud_end.text = "%s WIN!\n\nBlocks tempered: %d/%d    Heat: %d\n\nR  rematch        T  title screen" % [who, blocks_locked, blocks_to_win, heat]
+	_hud_end.text = "%s WIN!\n\n%s: %d/%d    Heat: %d\n\nR  rematch        T  title screen" % [who, score_noun, score, goal, heat]
 	_hud_end.visible = true
 
 ## Play a sound and kick the camera. Central so every impact feels consistent.
@@ -230,8 +268,10 @@ func _build_hud() -> void:
 func _update_hud() -> void:
 	var mins := int(time_left) / 60
 	var secs := int(time_left) % 60
-	_hud_top.text = "THE FOUNDRY OF FORCE    %d:%02d    IQ (blocks): %d/%d    HEAT: %d    Meathead: %s" % [
-		mins, secs, blocks_locked, blocks_to_win, heat, "AI" if meathead.ai_enabled else "HUMAN"]
+	_hud_top.text = "%s    %d:%02d    %s: %d/%d    HEAT: %d    Meathead: %s" % [
+		level_title, mins, secs, score_label, score, goal, heat, "AI" if meathead.ai_enabled else "HUMAN"]
+	for n in get_tree().get_nodes_in_group("hud_status"):
+		_hud_top.text += "\n" + n.hud_status()
 	if firewall == "NO_VOWELS":
 		_hud_top.text += "\nFIREWALL: NO VOWELS"
 

@@ -1,9 +1,10 @@
 extends CanvasLayer
-## Title / how-to-play screen shown before the first round. The game is paused
-## behind it. The Meathead side picks its pre-match "Firewall" here (Left/Right),
-## then anyone starts the round with Enter, Space or gamepad A.
+## Title / level-select / how-to-play screen shown before the first round. The
+## game is paused behind it. Up/Down picks the level (the how-to-play text
+## follows it), the Meathead side picks its pre-match "Firewall" (Left/Right),
+## then anyone starts with Enter, Space or gamepad A.
 
-signal start_requested(firewall: String)
+signal start_requested(level_id: String, firewall: String)
 
 const FIREWALLS := [
 	{"id": "NONE", "name": "OPEN BOOK", "desc": "No sabotage: Eggheads see every word in full."},
@@ -15,6 +16,11 @@ const MEAT_COLOR := Color(1.0, 0.5, 0.5)
 const DIM := Color(0.8, 0.82, 0.88)
 
 var firewall_index: int = 0
+var level_index: int = 0 ## Set by the game before _ready to highlight the current level.
+var _level_rows: Array = [] ## Per level: [marker, tier, name, subject] labels.
+var _egg_col: VBoxContainer
+var _meat_col: VBoxContainer
+var _knowledge: GridContainer
 var _firewall_label: Label
 var _firewall_desc: Label
 var _start_label: Label
@@ -29,19 +35,36 @@ func _ready() -> void:
 func selected_firewall() -> String:
 	return FIREWALLS[firewall_index].id
 
+func selected_level() -> String:
+	return Levels.LIST[level_index].id
+
 func _unhandled_input(event: InputEvent) -> void:
+	var action := Callable()
 	if event.is_action_pressed("meathead_move_left") or event.is_action_pressed("ui_left"):
-		cycle(-1)
+		action = cycle.bind(-1)
 	elif event.is_action_pressed("meathead_move_right") or event.is_action_pressed("ui_right"):
-		cycle(1)
+		action = cycle.bind(1)
+	elif event.is_action_pressed("meathead_move_up") or event.is_action_pressed("ui_up") \
+			or event.is_action_pressed("egghead_move_up"):
+		action = cycle_level.bind(-1)
+	elif event.is_action_pressed("meathead_move_down") or event.is_action_pressed("ui_down") \
+			or event.is_action_pressed("egghead_move_down"):
+		action = cycle_level.bind(1)
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("meathead_charge"):
-		start_requested.emit(selected_firewall())
+		action = func(): start_requested.emit(selected_level(), selected_firewall())
 	else:
 		return
+	# Mark it handled first: starting another level frees this screen.
 	get_viewport().set_input_as_handled()
+	action.call()
 
 func cycle(step: int) -> void:
 	firewall_index = posmod(firewall_index + step, FIREWALLS.size())
+	SoundFX.play_sfx("key", -4.0, 0.0)
+	_refresh()
+
+func cycle_level(step: int) -> void:
+	level_index = posmod(level_index + step, Levels.LIST.size())
 	SoundFX.play_sfx("key", -4.0, 0.0)
 	_refresh()
 
@@ -53,6 +76,26 @@ func _refresh() -> void:
 	var f: Dictionary = FIREWALLS[firewall_index]
 	_firewall_label.text = "<   %s   >" % f.name
 	_firewall_desc.text = f.desc
+	var lvl: Dictionary = Levels.LIST[level_index]
+	for i in _level_rows.size():
+		var l: Dictionary = Levels.LIST[i]
+		var on := i == level_index
+		var row: Array = _level_rows[i]
+		row[0].text = ">" if on else ""
+		row[1].text = l.tier
+		row[2].text = l.name
+		row[3].text = l.subject
+		for lab in row:
+			lab.add_theme_color_override("font_color", Color(1, 0.6, 0.25) if on else Color(0.55, 0.57, 0.62))
+	_fill(_egg_col, "EGGHEADS  (you: the gold egg)", EGG_COLOR, lvl.egghead)
+	_fill(_meat_col, "MEATHEAD  (2nd player, or the AI)", MEAT_COLOR, lvl.meathead)
+	for c in _knowledge.get_children():
+		_knowledge.remove_child(c)
+		c.queue_free()
+	for t in lvl.knowledge + ["F2 Meathead AI  ·  F3 screen shake  ·  F4 mute"]:
+		var l := _label(t, 16, DIM)
+		l.custom_minimum_size = Vector2(540, 0)
+		_knowledge.add_child(l)
 
 # --- Layout ------------------------------------------------------------------
 
@@ -64,15 +107,20 @@ func _label(text: String, size: int, color: Color = Color.WHITE, align := HORIZO
 	l.horizontal_alignment = align
 	return l
 
-func _column(title: String, color: Color, lines: Array) -> VBoxContainer:
+func _column() -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(540, 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
+	return col
+
+func _fill(col: VBoxContainer, title: String, color: Color, lines: Array) -> void:
+	for c in col.get_children():
+		col.remove_child(c)
+		c.queue_free()
 	col.add_child(_label(title, 24, color))
 	for line in lines:
 		col.add_child(_label(line, 16, DIM))
-	return col
 
 func _build() -> void:
 	var dim := ColorRect.new()
@@ -90,55 +138,48 @@ func _build() -> void:
 	style.border_color = Color(0.35, 0.35, 0.45)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(12)
-	style.set_content_margin_all(26)
+	style.set_content_margin_all(20)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
 
 	var title := _label("EGGHEADS  vs  MEATHEADS", 46, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
 	title.add_theme_constant_override("outline_size", 8)
 	v.add_child(title)
-	v.add_child(_label("Round 1:  The Foundry of Force", 22, Color(1, 0.6, 0.25), HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(_label("CHOOSE A LEVEL  (Up / Down)", 18, Color(0.6, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER))
+	var levels_box := GridContainer.new()
+	levels_box.columns = 4
+	levels_box.add_theme_constant_override("h_separation", 22)
+	levels_box.add_theme_constant_override("v_separation", 0)
+	for i in Levels.LIST.size():
+		var row := [_label("", 22, DIM), _label("", 18, DIM), _label("", 22, DIM), _label("", 18, DIM)]
+		_level_rows.append(row)
+		for lab in row:
+			lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			levels_box.add_child(lab)
+	var levels_center := CenterContainer.new()
+	levels_center.add_child(levels_box)
+	v.add_child(levels_center)
+	v.add_child(HSeparator.new())
 
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 36)
-	cols.add_child(_column("EGGHEADS  (you: the gold egg)", EGG_COLOR, [
-		"Temper 5 iron blocks before the 3:00 clock runs out.",
-		"Shove grey blocks onto the orange FORGE (bots help).",
-		"Stand on the Forge and type the word to temper one.",
-		"WASD move  ·  type at stations  ·  Esc step away",
-		"Charges CRACK you. Grabbed? Mash WASD to wriggle free.",
-	]))
-	cols.add_child(_column("MEATHEAD  (2nd player, or the AI)", MEAT_COLOR, [
-		"Stop them until time runs out. Chaos earns HEAT.",
-		"Arrows move  ·  Enter charge  ·  R-Shift grab / yeet",
-		"R-Ctrl grease  ·  /  belly-flop  ·  or use a gamepad",
-		"Clumsy on purpose: laggy controls, winded after flops.",
-		"The AI plays until you touch the controls (F2: AI).",
-	]))
+	_egg_col = _column()
+	_meat_col = _column()
+	cols.add_child(_egg_col)
+	cols.add_child(_meat_col)
 	v.add_child(cols)
 
 	v.add_child(_label("KNOWLEDGE IS POWER", 22, Color(0.6, 0.85, 1.0)))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 36)
-	grid.add_theme_constant_override("v_separation", 2)
-	for t in [
-		"HABEAS CORPUS (blue, type it): free a grabbed Egghead",
-		"SUBPOENA (purple, type it): haul Meathead to the stand",
-		"ALLEGRO (green tile): run faster",
-		"ADAGIO (brown tile): slow, but grab- and charge-proof",
-		"OBSIDIAN (black tile): immune to belly-flops",
-		"F3 screen shake  ·  F4 mute",
-	]:
-		var l := _label(t, 16, DIM)
-		l.custom_minimum_size = Vector2(540, 0)
-		grid.add_child(l)
-	v.add_child(grid)
+	_knowledge = GridContainer.new()
+	_knowledge.columns = 2
+	_knowledge.add_theme_constant_override("h_separation", 36)
+	_knowledge.add_theme_constant_override("v_separation", 2)
+	v.add_child(_knowledge)
 
 	var sep := HSeparator.new()
 	v.add_child(sep)
@@ -154,3 +195,4 @@ func _build() -> void:
 
 	_start_label = _label("Press ENTER or SPACE to start", 28, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(_start_label)
+

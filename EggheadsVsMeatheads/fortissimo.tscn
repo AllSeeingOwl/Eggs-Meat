@@ -1,0 +1,59 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://fortissimo_station.gd" id="1_ff"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_pad"]
+albedo_color = Color(0.85, 0.3, 0.15, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_pad"]
+material = SubResource("Mat_pad")
+top_radius = 2.5
+bottom_radius = 2.5
+height = 0.06
+
+[sub_resource type="StandardMaterial3D" id="Mat_cab"]
+albedo_color = Color(0.15, 0.13, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_cab"]
+material = SubResource("Mat_cab")
+size = Vector3(1.4, 2, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_cab"]
+size = Vector3(1.4, 2, 1)
+
+[sub_resource type="CylinderShape3D" id="Shape_trig"]
+radius = 2.5
+height = 2.0
+
+[node name="Fortissimo" type="Node3D"]
+script = ExtResource("1_ff")
+
+[node name="Pad" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("Mesh_pad")
+
+[node name="Speaker" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Speaker"]
+shape = SubResource("Shape_cab")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Speaker"]
+mesh = SubResource("Mesh_cab")
+
+[node name="TriggerArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("Shape_trig")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0)
+billboard = 1
+no_depth_test = true
+pixel_size = 0.012
+modulate = Color(1, 0.6, 0.45, 1)
+outline_size = 16
+font_size = 96

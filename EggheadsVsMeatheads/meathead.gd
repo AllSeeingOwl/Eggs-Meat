@@ -42,6 +42,7 @@ var _ai_hold_time: float = 0.0
 var _ai_think: float = 0.0
 var _ai_target: Node3D = null
 var _ai_rest: float = 0.0 ## Lumbering pause after an attack so Eggheads get breathing room.
+var _ai_lure: Node3D = null ## Level sabotage spot (turntable to scratch, gearbox to jam) we're heading for.
 
 func _ready() -> void:
 	add_to_group("meathead")
@@ -305,7 +306,7 @@ func _ai_intent(delta: float) -> Dictionary:
 	if game and not game.round_active:
 		return i
 
-	var forge := get_tree().get_first_node_in_group("forge") as Node3D
+	var forge := _nearest_objective()
 
 	if held_object != null:
 		# Carry the Egghead a little, then hurl it at the nearest wall.
@@ -319,9 +320,21 @@ func _ai_intent(delta: float) -> Dictionary:
 		return i
 
 	_ai_think -= delta
-	if _ai_think <= 0.0 or _ai_target == null or not _ai_target.can_be_targeted():
+	if _ai_think <= 0.0 or (_ai_lure == null and (_ai_target == null or not _ai_target.can_be_targeted() or _ai_target.hushed)):
 		_ai_think = 2.5
 		_ai_target = _ai_pick_target(forge)
+		_ai_lure = _ai_pick_lure()
+
+	# Level sabotage: walk onto the lure (scratch a turntable, jam the gearbox).
+	if _ai_lure != null:
+		if not is_instance_valid(_ai_lure) or not _ai_lure.wants_meathead():
+			_ai_lure = null
+		else:
+			var to_l: Vector3 = _ai_lure.lure_position() - global_position
+			to_l.y = 0
+			i.move = to_l.normalized() if to_l.length() > 0.6 else Vector3.ZERO
+			return i
+
 	if _ai_target == null:
 		return i
 
@@ -354,8 +367,8 @@ func _ai_pick_target(forge: Node3D) -> Node3D:
 	var best: Node3D = null
 	var best_score := INF
 	for e in get_tree().get_nodes_in_group("egghead"):
-		if not e.can_be_targeted():
-			continue
+		if not e.can_be_targeted() or e.hushed:
+			continue # Piano: can't target what you can't find.
 		var score := global_position.distance_to(e.global_position)
 		if forge:
 			score += 0.5 * e.global_position.distance_to(forge.global_position) # Harass the workers near the forge.
@@ -368,6 +381,24 @@ func _ai_pick_target(forge: Node3D) -> Node3D:
 			best_score = score
 			best = e
 	return best
+
+## The nearest thing the Eggheads are working on (Forge, turntable, chase...).
+func _nearest_objective() -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for o in get_tree().get_nodes_in_group("objective"):
+		var d := global_position.distance_to(o.global_position)
+		if d < best_d:
+			best_d = d
+			best = o
+	return best
+
+## Maybe go and sabotage something instead of chasing eggs this time.
+func _ai_pick_lure() -> Node3D:
+	var lures := get_tree().get_nodes_in_group("meathead_lure").filter(func(l): return l.wants_meathead())
+	if lures.is_empty() or randf() > 0.6 * ai_aggression + 0.2:
+		return null
+	return lures.pick_random()
 
 func _nearest_wall_direction() -> Vector3:
 	var p := global_position

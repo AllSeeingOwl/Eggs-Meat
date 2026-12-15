@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless gameplay tests. Run from the project folder:
 ##   godot --headless --fixed-fps 60 -s res://tests/test_suite.gd
-## Each test loads a fresh copy of main.tscn and steps real physics.
+## Each test loads a fresh copy of a level scene (main.tscn = The Foundry of
+## Force unless the test loads music.tscn / press.tscn) and steps real physics.
 
 var failures: Array[String] = []
 var main: Node
@@ -24,6 +25,13 @@ func _run() -> void:
 		"test_forge_locks_block_and_wins", "test_wrong_letter_resets", "test_timer_expiry",
 		"test_struggle_free", "test_subpoena_hauls_meathead", "test_adagio_is_grab_and_charge_proof",
 		"test_no_vowels_firewall", "test_title_screen_flow", "test_sounds_synthesized", "test_screen_shake", "test_ai_soak",
+		# Level select + Riff-Raff Records (basic) + The Steam-Powered Press (advanced).
+		"test_level_select", "test_glossary_covers_every_term",
+		"test_music_setup", "test_turntable_spins_and_plays", "test_dj_scratch_reverses_word",
+		"test_fortissimo_blasts_dj", "test_piano_hushes", "test_music_win", "test_music_soak",
+		"test_press_setup", "test_kern_block_needs_the_saw", "test_ligature_needs_the_anvil",
+		"test_press_prints_pamphlet_and_wins", "test_gearbox_jam_and_ink", "test_stray_type_returns_to_case",
+		"test_press_soak",
 	]
 	var only := OS.get_environment("TESTS") # e.g. TESTS=test_grease,test_timer_expiry
 	if only != "":
@@ -63,10 +71,13 @@ func _teardown() -> void:
 		main.free()
 	main = null
 
-func _fresh() -> void:
+func _fresh(scene := "res://main.tscn", seed_value := 0) -> void:
 	_teardown()
-	main = load("res://main.tscn").instantiate()
+	Engine.set_meta(&"evm_last_firewall", "NONE") # Don't leak a firewall between tests.
+	Engine.set_meta(&"evm_skip_title_once", false)
+	main = load(scene).instantiate()
 	main.show_title = false
+	main.rng_seed = seed_value
 	root.add_child(main)
 	await frames(2)
 
@@ -220,10 +231,10 @@ func test_forge_locks_block_and_wins() -> void:
 		await physics_frame
 		if forge.is_typing(): break
 	check(forge.is_typing(), "forge activates once a block is inside")
-	main.blocks_locked = main.blocks_to_win - 1
+	main.score = main.goal - 1
 	_type(forge, forge.target_phrase)
 	check(blocks[0].is_locked and blocks[0].freeze, "block is tempered & fixed")
-	check(main.blocks_locked == main.blocks_to_win, "score incremented")
+	check(main.score == main.goal, "score incremented")
 	check(not main.round_active and main.winner == "EGGHEADS", "eggheads win at the target")
 
 func test_wrong_letter_resets() -> void:
@@ -314,7 +325,7 @@ func test_no_vowels_firewall() -> void:
 	main._update_hud()
 	check(main._hud_prompt.text.contains(shown), "HUD prompt shows the masked word")
 	_type(forge, forge.target_phrase)
-	check(main.blocks_locked == 1, "typing the real word still works")
+	check(main.score == 1, "typing the real word still works")
 	check(TypingStation.hide_vowels("HABEAS CORPUS") == "H_B__S C_RP_S", "hide_vowels keeps consonants and spaces")
 
 func test_title_screen_flow() -> void:
@@ -343,7 +354,8 @@ func test_title_screen_flow() -> void:
 func test_sounds_synthesized() -> void:
 	var sfx := root.get_node("Sfx")
 	for name in ["crack", "splat", "flop", "charge", "grab", "yeet", "grease", "key", "wrong",
-			"lock", "habeas", "respawn", "free", "tick", "win", "lose"]:
+			"lock", "habeas", "respawn", "free", "tick", "win", "lose",
+			"scratch", "blast", "saw", "fuse", "press", "jam", "reject"]:
 		var s: AudioStreamWAV = sfx.sounds.get(name)
 		check(s != null and s.data.size() > 200, "sound '%s' synthesized" % name)
 		if s:
@@ -402,3 +414,365 @@ func test_ai_soak() -> void:
 	check(main.heat > 0, "AI meathead causes chaos")
 	check(moved >= 2, "bots push blocks around")
 	check(max_in_forge >= 1, "bots deliver at least one block to the forge")
+
+# --- Level select ------------------------------------------------------------
+
+func test_level_select() -> void:
+	_teardown()
+	main = load("res://music.tscn").instantiate()
+	main.switch_scenes = false
+	root.add_child(main)
+	await frames(2)
+	var title = main.title_screen
+	check(title != null and title.selected_level() == "music", "title highlights the level being shown")
+	var down := InputEventAction.new(); down.action = "ui_down"; down.pressed = true
+	title._unhandled_input(down)
+	check(title.selected_level() == "foundry", "Down moves to the next level")
+	title._unhandled_input(down)
+	check(title.selected_level() == "press", "Down again reaches the advanced level")
+	check(title._egg_col.get_child(1).text.contains("pamphlet"), "how-to-play follows the selected level")
+	var right := InputEventAction.new(); right.action = "ui_right"; right.pressed = true
+	title._unhandled_input(right)
+	var switched := []
+	main.level_switch_requested.connect(func(path): switched.append(path))
+	var go := InputEventAction.new(); go.action = "ui_accept"; go.pressed = true
+	title._unhandled_input(go)
+	check(switched == ["res://press.tscn"], "starting another level asks for its scene (%s)" % [switched])
+	check(Engine.get_meta(main.META_SKIP_TITLE, false) and Engine.get_meta(main.META_FIREWALL, "") == "NO_VOWELS",
+		"the new level skips the title and keeps the firewall")
+	Engine.set_meta(main.META_SKIP_TITLE, false)
+	Engine.set_meta(main.META_FIREWALL, "NONE")
+	# Picking the level you're on just starts it.
+	var up := InputEventAction.new(); up.action = "ui_up"; up.pressed = true
+	title._unhandled_input(up); title._unhandled_input(up)
+	check(title.selected_level() == "music", "Up wraps back")
+	title._unhandled_input(go)
+	await frames(2)
+	check(main.round_active and not paused, "starting the current level begins the round")
+
+func test_glossary_covers_every_term() -> void:
+	var terms: Array = []
+	terms.append_array(main.get_node("Forge").words)
+	await _fresh("res://music.tscn")
+	terms.append_array(get_nodes_in_group("turntable")[0].words)
+	await _fresh("res://press.tscn")
+	terms.append_array(main.get_node("PressMachine").press_terms)
+	terms.append_array(["HABEAS CORPUS", "SUBPOENA", "FORTISSIMO", "PIANO", "ALLEGRO", "ADAGIO", "KERNING", "LIGATURE"])
+	for p in load("res://press_machine.gd").PAMPHLETS:
+		terms.append(p.word)
+	for t in terms:
+		check(Levels.meaning(t) != "", "glossary explains %s" % t)
+	for l in Levels.LIST:
+		check(ResourceLoader.exists(l.scene), "level scene exists: %s" % l.scene)
+
+# --- Riff-Raff Records ----------------------------------------------------------
+
+func tables() -> Array: return get_nodes_in_group("turntable")
+
+func test_music_setup() -> void:
+	await _fresh("res://music.tscn")
+	check(main.level_id == "music" and main.goal == 6, "music level configured")
+	check(tables().size() == 3, "three turntables")
+	check(get_nodes_in_group("block").is_empty(), "no foundry blocks in the music level")
+	check(bots().size() == 9 and main.player != null, "player + 9 bots")
+	check(main.get_node("Fortissimo").is_in_group("station"), "fortissimo speaker is a typing station")
+	main._update_hud()
+	check(main._hud_top.text.contains("RIFF-RAFF RECORDS") and main._hud_top.text.contains("Records: 0/6"), "HUD shows the level and goal")
+
+func test_turntable_spins_and_plays() -> void:
+	await _fresh("res://music.tscn")
+	var m := meat(); m.ai_enabled = false; place(m, Vector3(0, 1, 17))
+	var t: Node3D = tables()[0]
+	park_everyone_else([main.player])
+	place(main.player, t.global_position + Vector3(1.5, 0.7, 0))
+	await frames(60)
+	check(t.spin > 0.03 and t.spin < 0.08, "one egg spins the deck slowly (%.3f)" % t.spin)
+	check(not t.is_typing(), "can't play a record until it's spun up")
+	var helpers: Array = bots().slice(0, 3)
+	for i in helpers.size():
+		helpers[i].process_mode = Node.PROCESS_MODE_INHERIT # Disabled bodies leave the physics space.
+		place(helpers[i], t.global_position + Vector3(-1.5, 0.7, i - 1.0))
+		helpers[i].is_typing = true # Skips their movement: they just stand there.
+	var before: float = t.spin
+	await frames(60)
+	check(t.spin - before > 0.15, "four eggs spin it faster (+%.2f)" % (t.spin - before))
+	t.spin = 0.999
+	for i in 30:
+		await physics_frame
+		if t.is_typing(): break
+	check(t.is_typing() and main.player.is_typing, "full spin: the player starts typing")
+	var word: String = t.target_phrase
+	_type(t, word)
+	check(main.score == 1 and t.spin == 0.0, "typing the term plays a record and resets the deck")
+	check(main._hud_flash.text.contains(Levels.meaning(word)), "the Rosetta Stone flash explains %s" % word)
+
+func test_dj_scratch_reverses_word() -> void:
+	await _fresh("res://music.tscn")
+	var m := meat(); m.ai_enabled = false
+	var t: Node3D = tables()[1]
+	park_everyone_else([main.player])
+	t.spin = 1.0
+	place(main.player, t.global_position + Vector3(2.2, 0.7, 0))
+	await frames(5)
+	check(t.is_typing(), "typing at a spun-up deck")
+	var word: String = t.target_phrase
+	check(t.display_phrase() == word, "word reads forwards before the DJ arrives")
+	place(m, t.global_position + Vector3(-1.5, 1, 0))
+	await frames(5)
+	check(t.is_scratched(), "DJ on the deck scratches it")
+	check(t.display_phrase() == t.reverse(word), "scratched: the word shows backwards (%s)" % t.display_phrase())
+	main._update_hud()
+	check(main._hud_prompt.text.contains(t.reverse(word)), "HUD prompt is backwards too")
+	check(t.spin == 1.0, "a record being played isn't stopped by the scratch")
+	_type(t, word)
+	check(main.score == 1, "typing the real word still plays it")
+	t.spin = 0.8
+	place(main.player, Vector3(0, 0.7, 15))
+	await frames(60)
+	check(t.spin < 0.5, "scratching spins an idle deck down (%.2f)" % t.spin)
+	place(m, Vector3(0, 1, -16))
+	await frames(int(t.scratch_linger * 60) + 5)
+	check(not t.is_scratched(), "the scratch wears off after the DJ leaves")
+
+func test_fortissimo_blasts_dj() -> void:
+	await _fresh("res://music.tscn")
+	var m := meat(); m.ai_enabled = false
+	var ff: Node3D = main.get_node("Fortissimo")
+	var captive: Node3D = bots()[0]
+	park_everyone_else([captive, main.player])
+	place(m, ff.global_position + Vector3(6, 1, 0)); place(captive, ff.global_position + Vector3(7.5, 0.7, 0))
+	await frames(3)
+	m.grab(captive)
+	await _walk_player_onto(ff)
+	check(ff.is_typing(), "typing at the speaker")
+	var before: Vector3 = m.global_position
+	_type(ff, "FORTISSIMO")
+	check(m.held_object == null and not captive.is_held, "blast makes the DJ drop its captive")
+	check(m.stun_timer > 0.0, "DJ is stunned")
+	await frames(20)
+	check(m.global_position.distance_to(ff.global_position) > before.distance_to(ff.global_position), "DJ is blown away from the speaker")
+	check(not ff.can_activate(), "speaker recharges")
+
+func test_piano_hushes() -> void:
+	await _fresh("res://music.tscn")
+	var m := meat(); m.ai_enabled = false
+	var tile: Vector3 = main.get_node("PianoTile").global_position
+	var e: Node3D = bots()[0]
+	park_everyone_else([e])
+	for other in get_nodes_in_group("egghead"):
+		if other != e:
+			other.hushed = true # Parked eggs out of the AI's way, so only `e` is a candidate.
+	place(e, tile + Vector3(0, 0.7, 0)); place(m, tile + Vector3(0, 1, 2.5))
+	await frames(3)
+	check(e.hushed and e.get_node("MeshInstance3D").material_override.albedo_color.a < 0.5, "piano hushes and fades the egg")
+	check(not m.try_grab(), "hushed egg can't be grabbed")
+	check(m._ai_pick_target(null) == null, "AI can't find a hushed egg")
+	place(e, Vector3(-5, 0.7, 5))
+	await frames(3)
+	check(not e.hushed and m._ai_pick_target(null) == e, "leaving the tile makes it findable again")
+
+func test_music_win() -> void:
+	await _fresh("res://music.tscn")
+	var t: Node3D = tables()[2]
+	park_everyone_else([main.player])
+	main.score = main.goal - 1
+	t.spin = 1.0
+	await _walk_player_onto(t)
+	_type(t, t.target_phrase)
+	check(not main.round_active and main.winner == "EGGHEADS", "eggheads win on the 6th record")
+	check(main._hud_end.text.contains("Records played: 6/6"), "end screen uses the level's wording")
+
+func test_music_soak() -> void:
+	await _fresh("res://music.tscn", int(OS.get_environment("SOAK_SEED")) if OS.get_environment("SOAK_SEED") != "" else 1)
+	var max_spin := 0.0
+	var scratched := false
+	for i in 2400:
+		await physics_frame
+		if i % 15 == 0:
+			for t in tables():
+				max_spin = max(max_spin, t.spin)
+				scratched = scratched or t.is_scratched()
+	print("    music soak: heat=%d, max spin=%.2f, scratched=%s" % [main.heat, max_spin, scratched])
+	check(max_spin >= 1.0, "bots spin a turntable all the way up")
+	check(scratched, "the DJ AI scratches a turntable")
+	check(main.heat > 0, "the DJ AI causes chaos")
+
+# --- The Steam-Powered Press ----------------------------------------------------
+
+func press() -> Node: return main.get_node("PressMachine")
+func type_blocks() -> Array: return get_nodes_in_group("type_block")
+func block_for(letter: String) -> Node3D:
+	for b in type_blocks():
+		if b.letters == letter: return b
+	return null
+
+func test_press_setup() -> void:
+	await _fresh("res://press.tscn")
+	check(main.level_id == "press" and main.goal == 2, "press level configured")
+	check(press().word() == "FIAT" and press().slots.size() == 4, "first pamphlet is FIAT")
+	check(type_blocks().size() == 4, "one block per letter")
+	check(block_for("T").needs_mortise() and block_for("F").is_ligature_half() and block_for("I").is_ligature_half(),
+		"T needs kerning, F+I are ligature halves")
+	check(not block_for("A").needs_mortise() and not block_for("A").is_ligature_half(), "A is a plain letter")
+	check(block_for("T").next_station() == main.get_node("MortiseSaw"), "a kern block's next stop is the saw")
+	check(block_for("F").next_station() == main.get_node("LigatureAnvil"), "a ligature half's next stop is the anvil")
+	check(block_for("A").next_station() == press(), "a plain block goes straight to the chase")
+	main._update_hud()
+	check(main._hud_top.text.contains("PAMPHLET \"FIAT\""), "HUD shows the pamphlet")
+
+func test_kern_block_needs_the_saw() -> void:
+	await _fresh("res://press.tscn")
+	var m := meat(); m.ai_enabled = false
+	park_everyone_else([])
+	var t := block_for("T")
+	place(t, press().chase_area.global_position + Vector3(-0.5, 0, 0))
+	await frames(3)
+	check(not t.is_set and press().slots[3] == null, "unkerned T is rejected by the chase")
+	check(main._hud_flash.text.contains("KERN"), "the rejection explains kerning")
+	await frames(40)
+	check(not press().chase_area.overlaps_body(t), "rejected block is shoved back out")
+	place(t, main.get_node("MortiseSaw").global_position + Vector3(0, 0.7, 0))
+	await frames(60)
+	check(t.mortised and not t.needs_mortise(), "the saw notches it")
+	check(main._hud_flash.text.contains(Levels.meaning("KERNING")), "and explains kerning")
+	place(t, press().chase_area.global_position + Vector3(-0.5, 0, 0))
+	await frames(3)
+	check(t.is_set and press().slots[3] == t, "the kerned T sets in its slot")
+	check(t.global_position.distance_to(press().slot_position(3)) < 0.01, "snapped into slot 4")
+
+func test_ligature_needs_the_anvil() -> void:
+	await _fresh("res://press.tscn")
+	var m := meat(); m.ai_enabled = false
+	park_everyone_else([main.player])
+	var f := block_for("F"); var i := block_for("I")
+	place(f, press().chase_area.global_position)
+	await frames(3)
+	check(not f.is_set and main._hud_flash.text.contains("FRAGILE"), "a lone F is too fragile for the chase")
+	var anvil: Node3D = main.get_node("LigatureAnvil")
+	place(f, anvil.global_position + Vector3(-1, 0.7, -1))
+	await _walk_player_onto(anvil, Vector3(2, 0.7, 1))
+	check(not anvil.is_typing(), "one half isn't enough")
+	place(i, anvil.global_position + Vector3(-1, 0.7, 1))
+	for n in 30:
+		await physics_frame
+		if anvil.is_typing(): break
+	check(anvil.is_typing() and anvil.target_phrase == "LIGATURE", "both halves: type LIGATURE")
+	_type(anvil, "LIGATURE")
+	await frames(2)
+	var fused := block_for("FI")
+	check(fused != null and fused.is_fused and fused.indices == [0, 1], "F+I cast as one FI block")
+	check(not is_instance_valid(f) and not is_instance_valid(i), "the halves are used up")
+	check(fused.mass > 1.0, "the ligature is heavier")
+	check(fused.next_station() == press(), "the ligature goes to the chase")
+	place(fused, press().chase_area.global_position)
+	await frames(3)
+	check(fused.is_set and press().slots[0] == fused and press().slots[1] == fused, "FI fills two slots")
+
+## Put every block of the current pamphlet into the chase, the honest way round.
+func _fill_chase() -> void:
+	var p := press()
+	for b in type_blocks():
+		if b.needs_mortise():
+			b.mortise()
+	var halves := type_blocks().filter(func(b): return b.is_ligature_half())
+	if halves.size() == 2:
+		p.fuse(halves[0], halves[1], Vector3(0, 0, 0))
+		await frames(1)
+	for b in type_blocks():
+		if not b.is_set:
+			place(b, p.chase_area.global_position)
+			await frames(2)
+
+func test_press_prints_pamphlet_and_wins() -> void:
+	await _fresh("res://press.tscn")
+	var m := meat(); m.ai_enabled = false
+	park_everyone_else([main.player])
+	var lever: Node3D = press().lever
+	await _walk_player_onto(lever)
+	check(not lever.is_typing(), "can't print with an empty chase")
+	place(main.player, Vector3(0, 0.7, 15))
+	await _fill_chase()
+	check(press().is_full() and press().slot_text() == "F I A T", "chase full: F I A T")
+	await _walk_player_onto(lever)
+	check(lever.is_typing(), "full chase: the lever is live")
+	var term: String = lever.target_phrase
+	_type(lever, term)
+	check(main.score == 1 and not press().is_full(), "printing scores and clears the chase")
+	check(main._hud_flash.text.contains("FIAT") and main._hud_flash.text.contains(Levels.meaning(term)), "flash names the pamphlet and explains %s" % term)
+	await frames(2)
+	check(type_blocks().is_empty(), "printed type is removed")
+	await frames(90)
+	check(press().word() == "WAFT" and type_blocks().size() == 4, "the next pamphlet's type is cast")
+	check(block_for("W").needs_mortise() and block_for("F").lig_id == "FT", "WAFT: kern the W, fuse F+T")
+	place(main.player, Vector3(0, 0.7, 15))
+	await _fill_chase()
+	check(press().slot_text() == "W A F T", "chase full: W A F T")
+	await _walk_player_onto(lever)
+	_type(lever, lever.target_phrase)
+	check(not main.round_active and main.winner == "EGGHEADS", "two pamphlets win the round")
+
+func test_gearbox_jam_and_ink() -> void:
+	await _fresh("res://press.tscn")
+	var m := meat(); m.ai_enabled = false
+	park_everyone_else([main.player])
+	await _fill_chase()
+	check(press().wants_meathead(), "a filling chase lures the Luddite")
+	place(m, press().gearbox_area.global_position + Vector3(0, 0.2, 0))
+	await frames(30)
+	check(not press().is_jammed(), "a brush past the gearbox doesn't jam it")
+	await frames(40)
+	check(press().is_jammed(), "leaning on the gearbox jams the press")
+	check(main.heat >= 2, "jamming earns heat")
+	var ink := main.get_children().filter(func(n): return n.get("is_ink") == true)
+	check(ink.size() == 1, "the jam sprays ink")
+	await _walk_player_onto(press().lever)
+	check(not press().lever.is_typing(), "a jammed press can't print")
+	var e: Node3D = main.player
+	place(e, ink[0].global_position + Vector3(0, 0.7, 0))
+	await frames(3)
+	check(e.inked, "ink slows the egghead")
+	place(m, Vector3(0, 1, -16))
+	place(e, Vector3(0, 0.7, 15))
+	await frames(int(press().jam_time * 60) + 5)
+	check(not press().is_jammed(), "the jam clears")
+	place(m, press().gearbox_area.global_position + Vector3(0, 0.2, 0))
+	await frames(80)
+	check(not press().is_jammed(), "grace period: can't re-jam straight away")
+	await _walk_player_onto(press().lever)
+	check(press().lever.is_typing(), "unjammed press prints again")
+
+func test_stray_type_returns_to_case() -> void:
+	await _fresh("res://press.tscn")
+	var m := meat(); m.ai_enabled = false; place(m, Vector3(0, 1, -16))
+	park_everyone_else([])
+	var a := block_for("A")
+	a.stray_time = 1.0
+	place(a, Vector3(-18.8, 0.7, 18.8)) # Wedged in the corner.
+	await frames(30)
+	check(a.global_position.x > -18.8 and a.global_position.z < 18.8, "the cambered edge eases type off the walls")
+	place(a, Vector3(6, 0.7, 12)) # Abandoned in the open, nobody pushing it.
+	await frames(70)
+	var p := a.global_position
+	check(p.x > -13.5 and p.x < -7.5 and p.z > -8.5 and p.z < -1.5, "stray type goes back to the type case (%s)" % p)
+
+func test_press_soak() -> void:
+	await _fresh("res://press.tscn", int(OS.get_environment("SOAK_SEED")) if OS.get_environment("SOAK_SEED") != "" else 1)
+	var start := {}
+	for b in type_blocks():
+		start[b] = b.global_position
+	var progressed := 0
+	for i in 2400:
+		await physics_frame
+	var moved := 0
+	for b in start:
+		if not is_instance_valid(b):
+			continue
+		if b.global_position.distance_to(start[b]) > 3.0:
+			moved += 1
+		if b.is_set or b.mortised or b.next_station().holds_block(b):
+			progressed += 1
+	print("    press soak: heat=%d, blocks moved=%d, blocks at their next station=%d, chase=%s, jammed=%s" % [
+		main.heat, moved, progressed, press().slot_text(), press().is_jammed()])
+	check(moved >= 2, "bots push type around")
+	check(progressed >= 1, "bots get at least one block to the saw / anvil / chase")
+	check(main.heat > 0, "the Luddite AI causes chaos")

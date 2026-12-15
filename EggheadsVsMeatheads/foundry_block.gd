@@ -15,6 +15,17 @@ func _ready() -> void:
 	_mat.metallic = 0.6
 	$MeshInstance3D.material_override = _mat
 
+## Bot interface: should someone shove this block, and where to?
+func needs_push() -> bool:
+	if is_locked:
+		return false
+	var forge = get_tree().get_first_node_in_group("forge")
+	return forge != null and not forge.contains_block(self)
+
+func push_goal() -> Vector3:
+	var forge := get_tree().get_first_node_in_group("forge") as Node3D
+	return forge.global_position if forge else global_position
+
 func lock_in() -> void:
 	is_locked = true
 	freeze = true
