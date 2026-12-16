@@ -1,7 +1,18 @@
-# Eggheads vs. Meatheads — Proof of Concept
+# Eggheads vs. Meatheads
 
-A playable grey-box slice of the design docs in this repo: three levels, picked from the title screen,
-that go from a warm-up to the most ambitious idea in the docs.
+**Eggheads vs. Meatheads** is a chaotic, two-sided learning game. The Eggheads work together to finish a
+task by moving around the level and typing words they learn along the way. The Meathead tries to disrupt
+them. You can play as an Egghead while the computer controls the Meathead, or let a second player take
+over the Meathead.
+
+This is a playable prototype with three levels: a music studio, a metal forge, and a printing press.
+Each one turns its subject into part of the action: for example, players physically work with oversized
+letter blocks to learn printing ideas. Pick a level from the opening menu and try to finish its task
+before time runs out.
+
+[Play the game in your browser](https://allseeingowl.github.io/Eggs-Meat/).
+
+The details below describe each level and its controls.
 
 | Level | Tier | Subject | What it shows |
 |---|---|---|---|
