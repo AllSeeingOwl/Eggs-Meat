@@ -1,5 +1,5 @@
 extends SceneTree
-## Balance check (not part of CI): AI Meathead + bots, with a "competent player"
+## Balance check (run nightly by CI via ci/nightly.sh): AI Meathead + bots, with a "competent player"
 ## that teleports to whatever station is ready after a reaction delay and types
 ## at ~4 letters/second. Prints when each point is scored.
 ##   LEVEL=res://press.tscn SEED=3 godot --headless --fixed-fps 60 -s res://tests/balance_sim.gd
@@ -78,5 +78,5 @@ func _run() -> void:
 		if main.score != last_score:
 			last_score = main.score
 			print("  %5.1fs  score %d/%d" % [t, main.score, main.goal])
-	print("%s seed %s: winner=%s at %.0fs, score %d/%d, heat %d" % [level, main.rng_seed, main.winner, t, main.score, main.goal, main.heat])
+	print("%s seed %s: winner=%s at %.0fs, score %d/%d, heat %d, clock %ds" % [level, main.rng_seed, main.winner, t, main.score, main.goal, main.heat, main.round_time])
 	quit(0)
