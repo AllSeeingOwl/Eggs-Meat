@@ -16,8 +16,9 @@ const MEAT_COLOR := Color(1.0, 0.5, 0.5)
 const DIM := Color(0.8, 0.82, 0.88)
 
 var firewall_index: int = 0
-var level_index: int = 0 ## Set by the game before _ready to highlight the current level.
+var level_index: int = 0 ## Set by the game before _ready to highlight the current level. -1 = Training.
 var _level_rows: Array = [] ## Per level: [marker, tier, name, subject] labels.
+var _training_row: Array = [] ## The same, for the Training row above the levels.
 var _egg_col: VBoxContainer
 var _meat_col: VBoxContainer
 var _knowledge: GridContainer
@@ -29,6 +30,9 @@ var _blink: float = 0.0
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# A first-time visitor lands on the Training row (the game boots into its level).
+	if Levels.LIST[maxi(level_index, 0)].id == "music" and not Training.done_before():
+		level_index = -1
 	_build()
 	_refresh()
 
@@ -36,7 +40,7 @@ func selected_firewall() -> String:
 	return FIREWALLS[firewall_index].id
 
 func selected_level() -> String:
-	return Levels.LIST[level_index].id
+	return "training" if level_index < 0 else Levels.LIST[level_index].id
 
 func _unhandled_input(event: InputEvent) -> void:
 	var action := Callable()
@@ -64,7 +68,7 @@ func cycle(step: int) -> void:
 	_refresh()
 
 func cycle_level(step: int) -> void:
-	level_index = posmod(level_index + step, Levels.LIST.size())
+	level_index = posmod(level_index + 1 + step, Levels.LIST.size() + 1) - 1 # -1 = Training.
 	SoundFX.play_sfx("key", -4.0, 0.0)
 	_refresh()
 
@@ -76,7 +80,13 @@ func _refresh() -> void:
 	var f: Dictionary = FIREWALLS[firewall_index]
 	_firewall_label.text = "<   %s   >" % f.name
 	_firewall_desc.text = f.desc
-	var lvl: Dictionary = Levels.LIST[level_index]
+	var training := level_index < 0
+	var lvl: Dictionary = Levels.LIST[maxi(level_index, 0)] # Training happens in the first level.
+	var trow := ["> " if training else "", "NEW?", "Training", "A guided 1-minute round"]
+	for j in _training_row.size():
+		_training_row[j].text = trow[j]
+		_training_row[j].add_theme_color_override("font_color", Color(0.55, 1.0, 0.6) if training else Color(0.55, 0.57, 0.62))
+	_start_label.text = "Press ENTER or SPACE to start training" if training else "Press ENTER or SPACE to start"
 	for i in _level_rows.size():
 		var l: Dictionary = Levels.LIST[i]
 		var on := i == level_index
@@ -172,10 +182,13 @@ func _build() -> void:
 	levels_box.columns = 4
 	levels_box.add_theme_constant_override("h_separation", 22)
 	levels_box.add_theme_constant_override("v_separation", 0)
-	for i in Levels.LIST.size():
+	for i in Levels.LIST.size() + 1:
 		var row := [_label("", 22, DIM), _label("", 18, DIM), _label("", 22, DIM), _label("", 18, DIM)]
 		row[2].add_theme_font_override("font", Look.serif_bold())
-		_level_rows.append(row)
+		if i == 0:
+			_training_row = row
+		else:
+			_level_rows.append(row)
 		for lab in row:
 			lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			levels_box.add_child(lab)

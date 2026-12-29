@@ -8,7 +8,8 @@ over the Meathead.
 This is a playable prototype with three levels: a music studio, a metal forge, and a printing press.
 Each one turns its subject into part of the action: for example, players physically work with oversized
 letter blocks to learn printing ideas. Pick a level from the opening menu and try to finish its task
-before time runs out.
+before time runs out. First time? The menu starts on **Training**: a guided one-minute round that teaches the
+basics step by step.
 
 [Play the game in your browser](https://allseeingowl.github.io/Eggs-Meat/).
 
@@ -24,7 +25,7 @@ The details below describe each level and its controls.
 | **The Foundry of Force** | Standard | Engineering & Law | The full PoC loop: objective, Meathead disruption, and the law writs as counter-play. |
 | **The Steam-Powered Press** | Advanced | Printing & History | "Invisible Education" at its strongest: you physically *do* what the word means. |
 
-![Title screen: pick a level (Up/Down), how-to-play for that level, and the Meathead's Firewall](docs/title-screen.png)
+![Title screen: Training for first-timers, then pick a level (Up/Down), how-to-play for that level, and the Meathead's Firewall](docs/title-screen.png)
 
 ### How it looks, and why
 
@@ -99,6 +100,7 @@ The original proof of concept. It covers the scope set out in *Proof of Concept 
 | Stealth-learning mechanics | **HABEAS CORPUS** terminal: type the writ to free a captured Egghead, stun the Meathead and raise a barrier. **SUBPOENA** podium: type it to drag the Meathead across the arena to the Witness Stand and pin it there. Tiles: **ALLEGRO** (fast), **ADAGIO** (slow but grab- and charge-proof), **OBSIDIAN** (immune to belly-flop). |
 | Pre-match Firewall | On the title screen the Meathead side picks **OPEN BOOK** (no sabotage) or **NO VOWELS**: every word Eggheads must type is shown with A/E/I/O/U blanked out (`F_LCR_M`), so they have to know it. |
 | Title / how-to-play | The game opens paused on a title screen with the level menu, explaining both sides, the learning mechanics, and the Firewall choice for the selected level. |
+| Training | The first row of the menu, picked by default until you've finished or skipped it once (remembered in the browser). A guided round in Riff-Raff Records with the clock frozen: a coach card and an arrow take you through walking to a turntable, typing its term (and reading what it means), wriggling free of a grab and dodging a charge, each step waiting until you've done it. Then `Enter` starts the real round; `Tab` skips at any time. |
 | Fragile vs clumsy physics | Eggheads crack and respawn in the Library after 4s. The Meathead has deliberately delayed input, sluggish turning while charging, and is winded after a belly-flop. |
 | Scoring | Eggheads: blocks tempered (IQ). Meathead: **Heat** from cracks, yeets, splats and flops. |
 | Feedback | Synthesized sound effects for every action and a trauma-based screen shake that scales with impact (cracks, splats and belly-flops hit hardest). |
@@ -116,7 +118,8 @@ when they touch its controls:
 
 `F3` toggles screen shake · `F4` mutes sound.
 
-**Title screen:** Up/Down picks the level, Left/Right picks the Meathead's Firewall, `Enter` / `Space` / gamepad `A` starts.
+**Title screen:** Up/Down picks the level (or Training), Left/Right picks the Meathead's Firewall, `Enter` / `Space` / gamepad `A` starts.
+**Training:** `Tab` skips to the real round.
 After a round: `R` for a rematch (same level and Firewall, skips the title), `T` back to the title screen.
 
 Every level uses the same controls. The Firewall (OPEN BOOK / NO VOWELS) works in all of them.
@@ -138,7 +141,7 @@ The headless test suite loads the real level scenes and steps physics. It covers
 
 - **Foundry:** grab/yeet/wall-splat, charge-crack/respawn, belly-flop vs Obsidian, Allegro, grease, Habeas Corpus,
   Esc-to-cancel, the forge win condition, the timer loss, struggle-free, Subpoena, Adagio, the No Vowels firewall.
-- **Everywhere:** the title screen and level select, the glossary covering every term (meaning and pronunciation),
+- **Everywhere:** the title screen and level select, the Training walkthrough (every step, and skipping), the glossary covering every term (meaning and pronunciation),
   sound synthesis, screen shake.
 - **Music:** turntable spin-up and playing, the DJ's backwards scratch, Fortissimo, Piano, and the win.
 - **Press:** kerning at the saw, fusing a ligature on the anvil, printing both pamphlets to win, the gearbox jam
@@ -216,6 +219,7 @@ The smoke test needs Node and Playwright (`npm install playwright && npx playwri
 | `meathead.gd` | Meathead: clumsy movement, charge, grab/yeet, grease, belly-flop, AI |
 | `typing_station.gd` | Shared "stand here and type" logic |
 | `title_screen.gd` | Title screen: level menu, how-to-play for the selected level, Firewall picker |
+| `training.gd` | The guided first round: coach card, arrow, and a Meathead scripted for each lesson |
 | `terminal.gd` | HABEAS CORPUS terminal |
 | `subpoena_station.gd`, `witness_stand.tscn` | SUBPOENA podium and where it sends the Meathead |
 | `forge.gd`, `foundry_block.gd` | Foundry objective |

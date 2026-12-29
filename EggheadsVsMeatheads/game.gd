@@ -41,6 +41,9 @@ var title_screen: CanvasLayer
 # alive past engine shutdown, which shows up as false "leaked" warnings.
 const META_SKIP_TITLE := &"evm_skip_title_once"
 const META_FIREWALL := &"evm_last_firewall"
+const META_TRAINING := &"evm_training_once" ## Start the guided round (Riff-Raff only).
+const TRAINING_LEVEL := "music"
+var training: Training = null ## The guided first round, while it runs.
 var winner: String = ""
 var player: Node3D
 
@@ -98,17 +101,27 @@ func _ready() -> void:
 		add_child(title_screen)
 		_hud_help.visible = false # The title screen explains the controls.
 		get_tree().paused = true
+	elif Engine.get_meta(META_TRAINING, false) and level_id == TRAINING_LEVEL:
+		start_training()
 	else:
 		start_round(Engine.get_meta(META_FIREWALL, "NONE"))
 	Engine.set_meta(META_SKIP_TITLE, false)
+	Engine.set_meta(META_TRAINING, false)
 	print("EVM: %s ready" % level_id) # The CI browser smoke test waits for these markers.
 
 ## Title screen "start": either begin this level, or load the one picked.
 func _on_title_start(chosen_level: String, chosen_firewall: String) -> void:
-	if chosen_level == level_id:
+	var wants_training := chosen_level == "training"
+	if wants_training:
+		chosen_level = TRAINING_LEVEL
+		if level_id == TRAINING_LEVEL:
+			start_training()
+			return
+	elif chosen_level == level_id:
 		start_round(chosen_firewall)
 		return
 	var path: String = Levels.LIST[Levels.index_of(chosen_level)].scene
+	Engine.set_meta(META_TRAINING, wants_training)
 	Engine.set_meta(META_SKIP_TITLE, true)
 	Engine.set_meta(META_FIREWALL, chosen_firewall)
 	level_switch_requested.emit(path)
@@ -134,6 +147,16 @@ func start_round(chosen_firewall: String = "NONE") -> void:
 		flash(intro_message, 5.0)
 	SoundFX.play_sfx("respawn", 0.0, 0.0)
 	print("EVM: %s round started" % level_id)
+
+## The guided first round (training.gd): a round with the clock frozen, a coach
+## card, and a Meathead that only does what each lesson needs. When it ends
+## (Enter at the last step, or Tab), the real round starts in place.
+func start_training() -> void:
+	start_round("NONE")
+	training = Training.new()
+	training.name = "Training"
+	training.finished.connect(func(): training = null)
+	add_child(training)
 
 func _spawn_egghead(is_player: bool, pos: Vector3) -> Node3D:
 	var e := egghead_scene.instantiate()
