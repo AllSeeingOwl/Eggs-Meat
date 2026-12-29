@@ -3,3 +3,4 @@ build/
 EggheadsVsMeatheads/test.log
 node_modules/
 smoke-out/
+nightly-out/

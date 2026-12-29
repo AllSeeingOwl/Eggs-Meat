@@ -28,43 +28,51 @@ static func _fade_mat(color: Color, emission := 0.0) -> StandardMaterial3D:
 		m.emission_energy_multiplier = emission
 	return m
 
-static func _particles(parent: Node, pos: Vector3, mesh: Mesh, amount: int, life: float, speed: Vector2, gravity: float, colors: Array) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.mesh = mesh
-	p.amount = amount
-	p.lifetime = life
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.direction = Vector3.UP
-	p.spread = 70.0
-	p.initial_velocity_min = speed.x
-	p.initial_velocity_max = speed.y
-	p.gravity = Vector3(0, -gravity, 0)
-	p.angular_velocity_min = -540.0
-	p.angular_velocity_max = 540.0
-	p.particle_flag_rotate_y = true
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.2
-	# A stepped ramp: each particle picks one colour from the list.
-	var ramp := Gradient.new()
-	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	var offs := PackedFloat32Array()
-	var cols := PackedColorArray()
-	for i in colors.size():
-		offs.append(float(i) / colors.size())
-		cols.append(colors[i])
-	ramp.offsets = offs
-	ramp.colors = cols
-	p.color_initial_ramp = ramp
+## A one-shot burst of small coloured pieces with gravity, bouncing to rest on
+## the floor. Hand-rolled on a MultiMesh rather than CPUParticles3D: Godot
+## 4.2's CPUParticles3D draws from the engine's global RNG, which would shift
+## the seeded gameplay (bots, AI) every time an egg cracks. This uses Look.rng.
+static func _particles(parent: Node, pos: Vector3, mesh: Mesh, amount: int, life: float, speed: Vector2, gravity: float, colors: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = amount
+	var vel: Array[Vector3] = []
+	var axis: Array[Vector3] = []
+	var spin: Array[float] = []
+	var size: Array[float] = []
+	for i in amount:
+		var a := Look.rng.randf() * TAU
+		var tilt := Look.rng.randf_range(0.0, deg_to_rad(70.0))
+		var dir := Vector3(sin(tilt) * cos(a), cos(tilt), sin(tilt) * sin(a))
+		vel.append(dir * Look.rng.randf_range(speed.x, speed.y))
+		axis.append(Vector3(Look.rng.randf_range(-1, 1), Look.rng.randf_range(-1, 1), Look.rng.randf_range(-1, 1)).normalized())
+		spin.append(Look.rng.randf_range(-9.4, 9.4))
+		size.append(Look.rng.randf_range(0.6, 1.2))
+		mm.set_instance_color(i, colors[Look.rng.randi() % colors.size()])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	p.material_override = m
-	parent.add_child(p)
-	p.global_position = pos
-	p.emitting = true
-	_free_after(p, life + 0.5)
-	return p
+	mmi.material_override = m
+	parent.add_child(mmi)
+	mmi.global_position = pos
+	var floor_y := 0.03 - pos.y # Local height of the arena floor.
+	var step := func(t: float) -> void:
+		for i in amount:
+			var p := vel[i] * t + Vector3(0, -0.5 * gravity * t * t, 0)
+			var landed := p.y < floor_y
+			if landed:
+				p.y = floor_y
+			var b := Basis(axis[i], spin[i] * (minf(t, 0.6) if landed else t)).scaled(Vector3.ONE * size[i])
+			mm.set_instance_transform(i, Transform3D(b, p))
+	step.call(0.0)
+	parent.get_tree().create_tween().tween_method(step, 0.0, life, life)
+	_free_after(mmi, life + 0.1)
+	return mmi
 
 static func crack_burst(parent: Node, pos: Vector3) -> void:
 	if not _ok(parent):

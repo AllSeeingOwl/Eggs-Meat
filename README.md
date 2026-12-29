@@ -147,7 +147,7 @@ cd EggheadsVsMeatheads && godot --headless --fixed-fps 60 -s res://tests/test_su
 
 Run a subset with `TESTS=test_grease,test_timer_expiry` in front of that command.
 
-`tests/balance_sim.gd` is a tuning tool, not a test: it plays a whole round with the AI Meathead, the bots and a
+`tests/balance_sim.gd` is a tuning tool (the nightly job runs it on many seeds, below): it plays a whole round with the AI Meathead, the bots and a
 "perfect typist" player, and prints when each point is scored:
 
 ```bash
@@ -164,6 +164,19 @@ cd EggheadsVsMeatheads && LEVEL=res://press.tscn SEED=3 godot --headless --fixed
 | `web-build` | The browser version still exports (on PRs too, not only after merge) |
 | `web-smoke` | Boots that build in headless Chromium: it must reach the title screen, start a round on `Enter`, draw a non-blank frame and log no script or shader errors. Its screenshots and console log are attached to the run as `web-smoke` |
 | `screenshots` | Renders the title screen, each level and a character close-up with the real renderer, attached to the run as `screenshots` for review |
+
+A second workflow, `.github/workflows/nightly.yml`, runs every night (and on demand from the Actions tab) with
+checks too slow for every PR, via `ci/nightly.sh`:
+
+- **Soak:** the three AI soak tests on 20 random seeds, to catch rare crashes, stuck states and script errors
+  that one fixed seed misses.
+- **Balance:** `tests/balance_sim.gd` (a fast, accurate typist against the AI Meathead) on 20 seeds per level.
+  It fails if a level gets too hard (the typist wins too rarely) or too easy (wins come in the first fifth of
+  the clock). The bands are in `ci/balance_report.py`; the results table appears on the run's summary page.
+
+```bash
+SEEDS=8 SOAK_SEEDS=4 ci/nightly.sh   # from the repo root; logs go to nightly-out/
+```
 
 The headless tests use a renderer that draws nothing, so shader mistakes only show up in `web-smoke` and
 `screenshots`. On `main`, once `test` and `web-smoke` pass, the Web build is published to GitHub Pages. In the
@@ -215,6 +228,7 @@ The smoke test needs Node and Playwright (`npm install playwright && npx playwri
 | `tests/test_suite.gd` | Headless gameplay tests |
 | `tests/screenshots.gd` | Renders the README / CI screenshots (needs a display, e.g. xvfb) |
 | `../ci/web_smoke.js` | Browser smoke test for the web export (Playwright) |
+| `../ci/nightly.sh`, `../ci/balance_report.py` | Nightly soak and balance checks, and the balance bands |
 
 ## Not in the PoC (deliberately)
 

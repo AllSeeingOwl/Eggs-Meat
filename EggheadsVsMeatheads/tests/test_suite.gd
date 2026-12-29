@@ -24,7 +24,7 @@ func _run() -> void:
 		"test_habeas_corpus_frees_captive", "test_escape_cancels_typing",
 		"test_forge_locks_block_and_wins", "test_wrong_letter_resets", "test_timer_expiry",
 		"test_struggle_free", "test_subpoena_hauls_meathead", "test_adagio_is_grab_and_charge_proof",
-		"test_no_vowels_firewall", "test_title_screen_flow", "test_sounds_synthesized", "test_screen_shake", "test_ai_soak",
+		"test_no_vowels_firewall", "test_title_screen_flow", "test_sounds_synthesized", "test_screen_shake", "test_effects_leave_gameplay_rng_alone", "test_ai_soak",
 		# Level select + Riff-Raff Records (basic) + The Steam-Powered Press (advanced).
 		"test_level_select", "test_glossary_covers_every_term",
 		"test_music_setup", "test_turntable_spins_and_plays", "test_dj_scratch_reverses_word",
@@ -364,6 +364,28 @@ func test_sounds_synthesized() -> void:
 				peak = max(peak, absi(s.data.decode_s16(i)))
 			check(peak > 3000 and peak <= 32767, "sound '%s' is audible and not clipped (peak %d)" % [name, peak])
 		sfx.play(name) # Silent mode still validates the name (warns if unknown).
+
+## Cosmetic effects must not draw from the global RNG: seeded matches (tests,
+## soaks, the balance sim) would play out differently whenever an egg cracks.
+## (Godot's CPUParticles3D does draw from it, which is why fx.gd avoids it.)
+func test_effects_leave_gameplay_rng_alone() -> void:
+	main.process_mode = Node.PROCESS_MODE_DISABLED # Bots and AI also roll dice.
+	var holder := Node3D.new()
+	root.add_child(holder)
+	seed(4242)
+	var expected := [randf(), randf(), randf()]
+	seed(4242)
+	Fx.crack_burst(holder, Vector3(0, 0.7, 0))
+	Fx.shockwave(holder, Vector3.ZERO, 4.0, Color.RED)
+	Fx.sparks(holder, Vector3.ZERO)
+	Fx.notes(holder, Vector3.ZERO)
+	Fx.pamphlet(holder, Vector3.ZERO, "FIAT")
+	Fx.popup(holder, Vector3.ZERO, "CRACK!", Color.YELLOW)
+	await frames(40)
+	check([randf(), randf(), randf()] == expected, "effects don't consume the gameplay RNG")
+	holder.queue_free()
+	main.process_mode = Node.PROCESS_MODE_INHERIT
+	await frames(1)
 
 func test_screen_shake() -> void:
 	var cam: Camera3D = main.get_node("Camera3D")

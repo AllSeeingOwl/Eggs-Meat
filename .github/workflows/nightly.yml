@@ -1,0 +1,56 @@
+name: "Nightly soak & balance"
+
+# Slow checks that don't fit on every PR (see ci/nightly.sh):
+#   - the three AI soak tests on 20 random seeds (rare crashes and stuck states)
+#   - the balance sim on 20 seeds per level (a level quietly becoming
+#     unwinnable or trivial; thresholds in ci/balance_report.py)
+# GitHub emails the person who last edited the schedule when a scheduled run fails.
+# Run it by hand from the Actions tab, optionally with more seeds.
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # 04:17 UTC daily
+  # Also on PRs that change the nightly checks themselves, so they're tested before merge.
+  pull_request:
+    paths:
+      - ci/nightly.sh
+      - ci/balance_report.py
+      - EggheadsVsMeatheads/tests/balance_sim.gd
+      - .github/workflows/nightly.yml
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: "Balance-sim seeds per level"
+        default: "20"
+      soak_seeds:
+        description: "Soak-test seeds"
+        default: "20"
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: barichello/godot-ci:4.2.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        run: |
+          command -v python3 || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3; }
+
+      - name: Soak tests and balance sim
+        env:
+          SEEDS: ${{ inputs.seeds || '20' }}
+          SOAK_SEEDS: ${{ inputs.soak_seeds || '20' }}
+          OUT: nightly-out
+        run: ci/nightly.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly
+          path: nightly-out
+          retention-days: 14
