@@ -53,6 +53,14 @@ var _hud_flash: Label
 var _hud_help: Label
 var _hud_end: Label
 var _flash_timer: float = 0.0
+var _flash_panel: PanelContainer ## Parchment card behind _hud_flash.
+var _top_panel: PanelContainer
+var _prompt_panel: PanelContainer
+var _end_panel: PanelContainer
+var _overlay: Control ## Start-of-match control overlay ("which keys do I use?").
+var _overlay_timer: float = 0.0
+var _aura_rect: ColorRect ## Full-screen desaturation when the Meathead looms.
+const OVERLAY_TIME := 7.0
 
 ## Seed here, not in _ready: child level objects (e.g. the press casting its
 ## type) use randomness in their own _ready, which runs before ours.
@@ -65,6 +73,9 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	add_to_group("game")
 	time_left = round_time
+	ArenaDressing.dress(self, level_id, LIBRARY_SPAWN, meathead.global_position)
+	StationLook.decorate(self)
+	Look.style_labels(self)
 	_build_hud()
 
 	player = _spawn_egghead(true, LIBRARY_SPAWN)
@@ -90,6 +101,7 @@ func _ready() -> void:
 	else:
 		start_round(Engine.get_meta(META_FIREWALL, "NONE"))
 	Engine.set_meta(META_SKIP_TITLE, false)
+	print("EVM: %s ready" % level_id) # The CI browser smoke test waits for these markers.
 
 ## Title screen "start": either begin this level, or load the one picked.
 func _on_title_start(chosen_level: String, chosen_firewall: String) -> void:
@@ -115,11 +127,13 @@ func start_round(chosen_firewall: String = "NONE") -> void:
 		title_screen = null
 	get_tree().paused = false
 	_hud_help.visible = true
+	_overlay_timer = OVERLAY_TIME
 	if firewall == "NO_VOWELS":
 		flash("FIREWALL: NO VOWELS!  The words are missing their vowels...", 5.0)
 	else:
 		flash(intro_message, 5.0)
 	SoundFX.play_sfx("respawn", 0.0, 0.0)
+	print("EVM: %s round started" % level_id)
 
 func _spawn_egghead(is_player: bool, pos: Vector3) -> Node3D:
 	var e := egghead_scene.instantiate()
@@ -161,6 +175,13 @@ func _process(delta: float) -> void:
 
 	_flash_timer -= delta
 	_hud_flash.visible = _flash_timer > 0.0
+	_flash_panel.visible = _hud_flash.visible
+	_flash_panel.modulate.a = clampf(_flash_timer * 3.0, 0.0, 1.0)
+	_overlay_timer -= delta
+	_overlay.visible = _overlay_timer > 0.0 and round_active
+	_overlay.modulate.a = clampf(_overlay_timer, 0.0, 1.0)
+	_hud_help.modulate.a = 0.0 if _overlay.visible else 0.75
+	_update_aura(delta)
 	_update_hud()
 
 # --- Events reported by gameplay objects -----------------------------------
@@ -175,7 +196,7 @@ func add_score(term: String, message: String) -> void:
 	var text := "%s (%d/%d)" % [message, score, goal]
 	if Levels.meaning(term) != "":
 		text += "\n" + Levels.rosetta(term)
-	flash(text, 3.0)
+	flash(text, 3.5, "egg")
 	if score >= goal:
 		end_round("EGGHEADS")
 
@@ -184,11 +205,14 @@ func on_block_locked(_block: Node3D, word: String) -> void:
 
 func on_egghead_cracked(e: Node3D) -> void:
 	juice("crack", 0.55 if e == player else 0.35)
-	add_heat(2, "CRACK! You were cracked - respawning in the Library..." if e == player else "CRACK!")
+	Fx.popup(self, e.global_position, "CRACK!", Color(1, 0.85, 0.3))
+	# Bots' cracks are shown in the world (popup + confetti); only yours gets a card.
+	add_heat(2, "CRACK! You were cracked - respawning in the Library..." if e == player else "")
 
 func on_egghead_wall_splat(e: Node3D) -> void:
 	juice("splat", 0.4 if e == player else 0.25)
-	add_heat(1, "SPLAT!")
+	Fx.popup(self, e.global_position, "SPLAT!", Color(1, 0.5, 0.35))
+	add_heat(1, "SPLAT! You hit the wall" if e == player else "")
 
 func on_belly_flop(_m: Node3D, hits: int) -> void:
 	juice("flop", 0.5 + 0.1 * hits)
@@ -200,7 +224,7 @@ func add_heat(amount: int, message: String = "") -> void:
 		return
 	heat += amount
 	if message != "":
-		flash(message, 1.5)
+		flash(message, 1.5, "meat")
 
 func end_round(who: String) -> void:
 	if not round_active:
@@ -211,6 +235,12 @@ func end_round(who: String) -> void:
 	for s in get_tree().get_nodes_in_group("station"):
 		s.stop_typing()
 	_hud_end.text = "%s WIN!\n\n%s: %d/%d    Heat: %d\n\nR  rematch        T  title screen" % [who, score_noun, score, goal, heat]
+	_hud_end.add_theme_font_override("font", Look.serif() if who == "EGGHEADS" else Look.punch())
+	_end_panel.add_theme_stylebox_override("panel", _card(Look.PARCHMENT if who == "EGGHEADS" else Color(0.35, 0.05, 0.06, 0.95),
+		Look.EGG_GOLD if who == "EGGHEADS" else Look.MEAT_RED, 4))
+	_hud_end.add_theme_color_override("font_color", Look.INK if who == "EGGHEADS" else Color(1, 0.9, 0.85))
+	_hud_end.add_theme_constant_override("outline_size", 0 if who == "EGGHEADS" else 8)
+	_end_panel.visible = true
 	_hud_end.visible = true
 
 ## Play a sound and kick the camera. Central so every impact feels consistent.
@@ -219,11 +249,32 @@ func juice(sound: String, shake: float = 0.0, volume_db: float = 0.0) -> void:
 	if shake > 0.0 and camera:
 		camera.add_trauma(shake)
 
-func flash(text: String, seconds: float = 2.5) -> void:
+## Show a message card. style "egg" = parchment Rosetta Stone (knowledge),
+## "meat" = red poster in the wrestling font (chaos), "" = neutral.
+func flash(text: String, seconds: float = 2.5, style: String = "") -> void:
 	if _hud_flash == null:
 		return
 	_hud_flash.text = text
 	_flash_timer = seconds
+	match style:
+		"egg":
+			_flash_panel.add_theme_stylebox_override("panel", _card(Look.PARCHMENT, Look.PARCHMENT_EDGE, 3))
+			_hud_flash.add_theme_font_override("font", Look.serif_bold())
+			_hud_flash.add_theme_color_override("font_color", Look.INK)
+			_hud_flash.add_theme_constant_override("outline_size", 0)
+			_hud_flash.add_theme_font_size_override("font_size", 28)
+		"meat":
+			_flash_panel.add_theme_stylebox_override("panel", _card(Color(0.45, 0.06, 0.07, 0.92), Color(1, 0.75, 0.2), 3))
+			_hud_flash.add_theme_font_override("font", Look.punch())
+			_hud_flash.add_theme_color_override("font_color", Color(1, 0.92, 0.6))
+			_hud_flash.add_theme_constant_override("outline_size", 8)
+			_hud_flash.add_theme_font_size_override("font_size", 40)
+		_:
+			_flash_panel.add_theme_stylebox_override("panel", _card(Color(0.08, 0.07, 0.1, 0.85), Look.EGG_GOLD, 2))
+			_hud_flash.add_theme_font_override("font", Look.serif_bold())
+			_hud_flash.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
+			_hud_flash.add_theme_constant_override("outline_size", 0)
+			_hud_flash.add_theme_font_size_override("font_size", 26)
 
 # --- HUD -------------------------------------------------------------------
 
@@ -237,6 +288,36 @@ func _label(size: int, preset: Control.LayoutPreset, align: HorizontalAlignment)
 	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	return l
 
+static func _card(bg: Color, border: Color, border_w: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(border_w)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	return sb
+
+## A card that sizes to its label and stays centred on an anchor.
+func _panel(root: Control, label: Label, preset: Control.LayoutPreset, y: float, style: StyleBoxFlat) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	p.add_child(label)
+	root.add_child(p)
+	p.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH if preset == Control.PRESET_CENTER else (Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_CENTER_BOTTOM else Control.GROW_DIRECTION_END)
+	p.offset_top += y
+	p.offset_bottom += y
+	return p
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -245,25 +326,65 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 
-	_hud_top = _label(26, Control.PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
-	root.add_child(_hud_top)
+	# Intimidation Aura: drains the colour from the screen as the Meathead looms.
+	_aura_rect = ColorRect.new()
+	_aura_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_aura_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var aura_mat := ShaderMaterial.new()
+	aura_mat.shader = preload("res://intimidation.gdshader")
+	_aura_rect.material = aura_mat
+	_aura_rect.visible = false
+	root.add_child(_aura_rect)
+
+	_hud_top = _label(22, Control.PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
+	_hud_top.add_theme_font_override("font", Look.serif_bold())
+	_hud_top.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
+	_hud_top.add_theme_constant_override("outline_size", 0)
+	var top_style := _card(Color(0.07, 0.06, 0.09, 0.78), Color(Look.EGG_GOLD, 0.7), 2)
+	top_style.content_margin_top = 4
+	top_style.content_margin_bottom = 6
+	_top_panel = _panel(root, _hud_top, Control.PRESET_CENTER_TOP, 8, top_style)
+
 	_hud_flash = _label(30, Control.PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_flash.offset_top = -140
-	_hud_flash.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-	root.add_child(_hud_flash)
+	_flash_panel = _panel(root, _hud_flash, Control.PRESET_CENTER, -150, _card(Look.PARCHMENT, Look.PARCHMENT_EDGE, 3))
+	_flash_panel.visible = false
+
 	_hud_prompt = _label(36, Control.PRESET_CENTER_BOTTOM, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_prompt.offset_top = -170
-	_hud_prompt.offset_bottom = -90
-	root.add_child(_hud_prompt)
-	_hud_help = _label(15, Control.PRESET_BOTTOM_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
+	_hud_prompt.add_theme_font_override("font", Look.serif_bold())
+	_hud_prompt.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
+	_hud_prompt.add_theme_constant_override("outline_size", 0)
+	_prompt_panel = _panel(root, _hud_prompt, Control.PRESET_CENTER_BOTTOM, -70, _card(Color(0.07, 0.06, 0.09, 0.85), Look.EGG_GOLD, 3))
+	_prompt_panel.visible = false
+
+	_hud_help = _label(14, Control.PRESET_BOTTOM_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
 	_hud_help.grow_horizontal = Control.GROW_DIRECTION_END
 	_hud_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hud_help.add_theme_constant_override("outline_size", 4)
 	_hud_help.text = "EGGHEAD (you, gold): WASD move | stand on a station & type | Esc step away | mash WASD to escape a grab\n" \
 		+ "MEATHEAD: Arrows move | Enter charge | R-Shift grab/yeet | R-Ctrl grease | / belly-flop (or gamepad) | F2 toggle AI | F3 shake | F4 mute"
 	root.add_child(_hud_help)
+
+	_overlay = ControlOverlay.build()
+	_overlay.visible = false
+	root.add_child(_overlay)
+
 	_hud_end = _label(44, Control.PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
 	_hud_end.visible = false
-	root.add_child(_hud_end)
+	_end_panel = _panel(root, _hud_end, Control.PRESET_CENTER, 0, _card(Look.PARCHMENT, Look.EGG_GOLD, 4))
+	_end_panel.visible = false
+
+## Screen desaturation from the Meathead's Intimidation Aura (Blueprint doc):
+## a warning you feel before you see it.
+func _update_aura(_delta: float) -> void:
+	var strength := 0.0
+	if round_active and player and not player.is_cracked and meathead:
+		var d: float = Vector2(player.global_position.x - meathead.global_position.x,
+			player.global_position.z - meathead.global_position.z).length()
+		strength = clampf((9.0 - d) / 6.0, 0.0, 1.0)
+		if player.is_held:
+			strength = 1.0
+	_aura_rect.visible = strength > 0.01
+	(_aura_rect.material as ShaderMaterial).set_shader_parameter("strength", strength)
 
 func _update_hud() -> void:
 	var mins := int(time_left) / 60
@@ -282,5 +403,6 @@ func _update_hud() -> void:
 	if player and player.is_held:
 		prompt = "GRABBED! Mash WASD to wriggle free  [%s]" % ("#".repeat(int(player.struggle_progress() * 10)) + "-".repeat(10 - int(player.struggle_progress() * 10)))
 	elif player and player.is_cracked:
-		prompt = "Cracked! Respawning..."
+		prompt = "Cracked! Respawning in the Library..."
 	_hud_prompt.text = prompt
+	_prompt_panel.visible = prompt != ""

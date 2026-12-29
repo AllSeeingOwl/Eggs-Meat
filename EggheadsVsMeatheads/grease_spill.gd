@@ -6,13 +6,26 @@ extends Area3D
 @export var is_ink: bool = false
 
 func _ready() -> void:
-	if is_ink:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.1, 0.08, 0.4)
-		mat.roughness = 0.1
-		for c in get_children():
-			if c is MeshInstance3D:
-				c.material_override = mat
+	# A glossy slick (engine-oil brown, or printer's-ink blue) with a lumpy edge.
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.1, 0.08, 0.4, 0.9) if is_ink else Color(0.2, 0.14, 0.04, 0.88)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.05
+	mat.metallic = 0.35
+	mat.metallic_specular = 1.0
+	var radius := 3.0
+	for c in get_children():
+		if c is MeshInstance3D:
+			c.material_override = mat
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if c.mesh is CylinderMesh:
+				radius = (c.mesh as CylinderMesh).top_radius
+	for k in 6:
+		var a := TAU * k / 6.0 + Look.rng.randf_range(-0.4, 0.4)
+		var blob := Look.part(self, Look.cylinder(1.0, 1.0, 0.04, 20), mat,
+			Vector3(cos(a), 0, sin(a)) * radius * Look.rng.randf_range(0.75, 0.95))
+		blob.scale = Vector3.ONE * Look.rng.randf_range(0.5, 0.9)
+		blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	var timer := Timer.new()
