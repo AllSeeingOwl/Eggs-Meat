@@ -45,6 +45,9 @@ var _ai_rest: float = 0.0 ## Lumbering pause after an attack so Eggheads get bre
 var _ai_lure: Node3D = null ## Level sabotage spot (turntable to scratch, gearbox to jam) we're heading for.
 
 var look: MeatLook ## The visible wrestler and its Intimidation Aura.
+## Training: a Callable(delta) -> intent Dictionary that drives the Meathead
+## instead of the AI or a human (see training.gd). null = normal play.
+var scripted_intent = null
 
 func _ready() -> void:
 	add_to_group("meathead")
@@ -65,13 +68,16 @@ func _physics_process(delta: float) -> void:
 
 	var intent := _human_intent()
 	var game = get_tree().get_first_node_in_group("game")
-	# Grace period: the Enter that starts the round must not count as a takeover.
-	if intent.any_input and ai_enabled and (game == null or game.round_clock > 0.5):
-		ai_enabled = false
-		if game:
-			game.flash("A human has taken control of the Meathead!")
-	if ai_enabled:
-		intent = _ai_intent(delta)
+	if scripted_intent != null:
+		intent = scripted_intent.call(delta)
+	else:
+		# Grace period: the Enter that starts the round must not count as a takeover.
+		if intent.any_input and ai_enabled and (game == null or game.round_clock > 0.5):
+			ai_enabled = false
+			if game:
+				game.flash("A human has taken control of the Meathead!")
+		if ai_enabled:
+			intent = _ai_intent(delta)
 
 	# Clumsiness: movement responds to where the stick was a moment ago.
 	_input_buffer.append([_clock, intent.move])

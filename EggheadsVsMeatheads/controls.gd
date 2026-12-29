@@ -9,6 +9,7 @@ extends Node
 ## Meathead (gamepad):           Left stick, A = charge, X = grab/yeet, B = grease, Y = belly-flop.
 ## Global:                       F2 = toggle Meathead AI, F3 = toggle screen shake,
 ##                               F4 = mute. After a round: R = rematch, T = title screen.
+##                               Training: Tab = skip to the real round.
 
 func _ready() -> void:
 	_key_action("egghead_move_up", [KEY_W])
@@ -40,6 +41,7 @@ func _ready() -> void:
 	_key_action("toggle_mute", [KEY_F4])
 	_key_action("restart", [KEY_R])
 	_key_action("to_title", [KEY_T])
+	_key_action("skip_training", [KEY_TAB])
 
 func _ensure(action: String) -> void:
 	if not InputMap.has_action(action):

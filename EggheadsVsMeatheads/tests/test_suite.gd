@@ -31,7 +31,7 @@ func _run() -> void:
 		"test_fortissimo_blasts_dj", "test_piano_hushes", "test_music_win", "test_music_soak",
 		"test_press_setup", "test_kern_block_needs_the_saw", "test_ligature_needs_the_anvil",
 		"test_press_prints_pamphlet_and_wins", "test_gearbox_jam_and_ink", "test_stray_type_returns_to_case",
-		"test_press_soak",
+		"test_press_soak", "test_training_walkthrough", "test_title_offers_training",
 	]
 	var only := OS.get_environment("TESTS") # e.g. TESTS=test_grease,test_timer_expiry
 	if only != "":
@@ -441,6 +441,7 @@ func test_ai_soak() -> void:
 
 func test_level_select() -> void:
 	_teardown()
+	Training.mark_done() # A returning player: the title lands on the level, not Training.
 	main = load("res://music.tscn").instantiate()
 	main.switch_scenes = false
 	root.add_child(main)
@@ -471,6 +472,7 @@ func test_level_select() -> void:
 	title._unhandled_input(go)
 	await frames(2)
 	check(main.round_active and not paused, "starting the current level begins the round")
+	_forget_training()
 
 func test_glossary_covers_every_term() -> void:
 	var terms: Array = []
@@ -799,3 +801,83 @@ func test_press_soak() -> void:
 	check(moved >= 2, "bots push type around")
 	check(progressed >= 1, "bots get at least one block to the saw / anvil / chase")
 	check(main.heat > 0, "the Luddite AI causes chaos")
+
+# --- Training (the guided first round) ---------------------------------------
+
+func _forget_training() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Training.DONE_FILE))
+
+## Wait up to `seconds` for cond() to hold; returns whether it did.
+func until(cond: Callable, seconds: float) -> bool:
+	for i in int(seconds * 60):
+		if cond.call():
+			return true
+		await physics_frame
+	return cond.call()
+
+func test_training_walkthrough() -> void:
+	_forget_training()
+	await _fresh("res://music.tscn")
+	main.start_training()
+	await frames(2)
+	var tr: Training = main.training
+	check(tr != null and tr.step == Training.Step.WALK, "training starts at the WALK step")
+	check(bots().all(func(e): return e.process_mode == Node.PROCESS_MODE_DISABLED), "classmates wait during training")
+	await frames(60)
+	check(main.time_left == main.round_time, "the clock is frozen during training")
+	var p: Node3D = main.player
+	place(p, tr.table.global_position + Vector3(0.6, 0.7, 0.3))
+	check(await until(func(): return tr.step == Training.Step.TYPE, 1.0), "standing on the turntable -> TYPE step")
+	check(await until(func(): return tr.table.is_typing(), 6.0), "the lesson's turntable spins up quickly")
+	_type(tr.table, tr.table.target_phrase)
+	check(main.score == 1, "typing the term plays a record")
+	check(await until(func(): return tr.step == Training.Step.GRAB, 6.0), "after reading the card -> GRAB step")
+	check(await until(func(): return p.is_held, 8.0), "the Meathead walks over and grabs the player")
+	for i in p.struggle_presses_needed + 2:
+		var ev := InputEventAction.new(); ev.action = "egghead_move_up"; ev.pressed = true
+		p._unhandled_input(ev)
+		await frames(2)
+	check(await until(func(): return not p.is_held, 2.0), "mashing WASD wriggles free")
+	check(await until(func(): return tr.step == Training.Step.CHARGE, 4.0), "escaping -> CHARGE step")
+	check(await until(func(): return main.meathead.is_charging, 5.0), "the Meathead charges")
+	check(await until(func(): return tr.step == Training.Step.READY, 8.0), "after the charge -> READY step")
+	check(main.time_left == main.round_time, "still no clock during the lesson")
+	var go := InputEventAction.new(); go.action = "ui_accept"; go.pressed = true
+	tr._unhandled_input(go)
+	await frames(3)
+	check(main.training == null and main.round_active, "Enter starts the real round")
+	check(main.score == 0 and main.meathead.ai_enabled and main.meathead.scripted_intent == null, "real round: score reset, AI on")
+	check(bots().all(func(e): return e.process_mode == Node.PROCESS_MODE_INHERIT), "classmates join the real round")
+	await frames(30)
+	check(main.time_left < main.round_time, "the clock runs in the real round")
+	check(Training.done_before(), "finishing training is remembered")
+	_forget_training()
+
+func test_title_offers_training() -> void:
+	_forget_training()
+	_teardown()
+	main = load("res://music.tscn").instantiate()
+	main.switch_scenes = false
+	root.add_child(main)
+	await frames(2)
+	check(main.title_screen.selected_level() == "training", "a first visit lands on Training")
+	var up := InputEventAction.new(); up.action = "ui_down"; up.pressed = true
+	main.title_screen._unhandled_input(up)
+	check(main.title_screen.selected_level() == "music", "Down from Training picks the first level")
+	var back := InputEventAction.new(); back.action = "ui_up"; back.pressed = true
+	main.title_screen._unhandled_input(back)
+	var go := InputEventAction.new(); go.action = "ui_accept"; go.pressed = true
+	main.title_screen._unhandled_input(go)
+	await frames(3)
+	check(main.training != null and main.round_active and not paused, "start on the Training row begins training")
+	var skip := InputEventAction.new(); skip.action = "skip_training"; skip.pressed = true
+	main.training._unhandled_input(skip)
+	await frames(2)
+	check(main.training == null and main.meathead.ai_enabled, "Tab skips to the real round")
+	_teardown()
+	main = load("res://music.tscn").instantiate()
+	main.switch_scenes = false
+	root.add_child(main)
+	await frames(2)
+	check(main.title_screen.selected_level() == "music", "once trained, the title lands on the level")
+	_forget_training()
