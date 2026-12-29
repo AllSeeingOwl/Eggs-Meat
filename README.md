@@ -12,6 +12,10 @@ before time runs out.
 
 [Play the game in your browser](https://allseeingowl.github.io/Eggs-Meat/).
 
+[![Gameplay: an Egghead types a music term at a turntable and learns what it means; then the Meathead grabs and yeets one egg, charges another until it cracks into letters, and belly-flops a crowd](docs/trailer.gif)](docs/trailer.mp4)
+
+*Gameplay, recorded from the real game. Click for the full 30-second video, which includes the printing level.*
+
 The details below describe each level and its controls.
 
 | Level | Tier | Subject | What it shows |
@@ -192,6 +196,13 @@ cd EggheadsVsMeatheads && godot --export-release --headless "Web" ../build/web/i
 cd EggheadsVsMeatheads && OUT=../docs xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 -s res://tests/screenshots.gd
 ```
 
+The gameplay video at the top is a directed match played by the real game (real movement, typing, AI and
+effects). To re-record it after a visual change (about five minutes; needs `ffmpeg` too):
+
+```bash
+ci/make_trailer.sh
+```
+
 The smoke test needs Node and Playwright (`npm install playwright && npx playwright install chromium`).
 
 ## Project layout (`EggheadsVsMeatheads/`)
@@ -227,6 +238,7 @@ The smoke test needs Node and Playwright (`npm install playwright && npx playwri
 | `control_overlay.gd`, `intimidation.gdshader` | Match-start control overlay; the aura's screen desaturation |
 | `tests/test_suite.gd` | Headless gameplay tests |
 | `tests/screenshots.gd` | Renders the README / CI screenshots (needs a display, e.g. xvfb) |
+| `tests/trailer.gd`, `../ci/make_trailer.sh` | Records the README gameplay video (`docs/trailer.mp4`, `docs/trailer.gif`) |
 | `../ci/web_smoke.js` | Browser smoke test for the web export (Playwright) |
 | `../ci/nightly.sh`, `../ci/balance_report.py` | Nightly soak and balance checks, and the balance bands |
 
