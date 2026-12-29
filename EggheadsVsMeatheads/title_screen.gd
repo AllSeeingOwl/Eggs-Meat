@@ -87,8 +87,8 @@ func _refresh() -> void:
 		row[3].text = l.subject
 		for lab in row:
 			lab.add_theme_color_override("font_color", Color(1, 0.6, 0.25) if on else Color(0.55, 0.57, 0.62))
-	_fill(_egg_col, "EGGHEADS  (you: the gold egg)", EGG_COLOR, lvl.egghead)
-	_fill(_meat_col, "MEATHEAD  (2nd player, or the AI)", MEAT_COLOR, lvl.meathead)
+	_fill(_egg_col, "EGGHEADS  (you: the gold egg)", EGG_COLOR, lvl.egghead, Look.serif_bold(), 22)
+	_fill(_meat_col, "MEATHEAD  (2nd player, or the AI)", MEAT_COLOR, lvl.meathead, Look.punch(), 28)
 	for c in _knowledge.get_children():
 		_knowledge.remove_child(c)
 		c.queue_free()
@@ -114,11 +114,14 @@ func _column() -> VBoxContainer:
 	col.add_theme_constant_override("separation", 4)
 	return col
 
-func _fill(col: VBoxContainer, title: String, color: Color, lines: Array) -> void:
+func _fill(col: VBoxContainer, title: String, color: Color, lines: Array, font: Font = null, size := 24) -> void:
 	for c in col.get_children():
 		col.remove_child(c)
 		c.queue_free()
-	col.add_child(_label(title, 24, color))
+	var head := _label(title, size, color)
+	if font:
+		head.add_theme_font_override("font", font)
+	col.add_child(head)
 	for line in lines:
 		col.add_child(_label(line, 16, DIM))
 
@@ -134,9 +137,11 @@ func _build() -> void:
 
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.1, 0.14, 0.95)
-	style.border_color = Color(0.35, 0.35, 0.45)
+	style.bg_color = Color(0.08, 0.07, 0.1, 0.94)
+	style.border_color = Color(Look.EGG_GOLD, 0.6)
 	style.set_border_width_all(2)
+	style.shadow_color = Color(0, 0, 0, 0.6)
+	style.shadow_size = 16
 	style.set_corner_radius_all(12)
 	style.set_content_margin_all(20)
 	panel.add_theme_stylebox_override("panel", style)
@@ -146,9 +151,21 @@ func _build() -> void:
 	v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
 
-	var title := _label("EGGHEADS  vs  MEATHEADS", 46, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	title.add_theme_color_override("font_outline_color", Color.BLACK)
-	title.add_theme_constant_override("outline_size", 8)
+	# The two sides' type faces, side by side: classical serif vs wrestling poster.
+	var title := HBoxContainer.new()
+	title.alignment = BoxContainer.ALIGNMENT_CENTER
+	title.add_theme_constant_override("separation", 18)
+	var egg := _label("EGGHEADS", 50, Look.EGG_GOLD)
+	egg.add_theme_font_override("font", Look.serif_bold())
+	var vs := _label("vs", 46, Color(0.9, 0.88, 0.85))
+	vs.add_theme_font_override("font", Look.hand())
+	var meat := _label("MEATHEADS", 62, Color(1, 0.32, 0.25))
+	meat.add_theme_font_override("font", Look.punch())
+	for l in [egg, vs, meat]:
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 10)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.add_child(l)
 	v.add_child(title)
 	v.add_child(_label("CHOOSE A LEVEL  (Up / Down)", 18, Color(0.6, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER))
 	var levels_box := GridContainer.new()
@@ -157,6 +174,7 @@ func _build() -> void:
 	levels_box.add_theme_constant_override("v_separation", 0)
 	for i in Levels.LIST.size():
 		var row := [_label("", 22, DIM), _label("", 18, DIM), _label("", 22, DIM), _label("", 18, DIM)]
+		row[2].add_theme_font_override("font", Look.serif_bold())
 		_level_rows.append(row)
 		for lab in row:
 			lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -174,7 +192,9 @@ func _build() -> void:
 	cols.add_child(_meat_col)
 	v.add_child(cols)
 
-	v.add_child(_label("KNOWLEDGE IS POWER", 22, Color(0.6, 0.85, 1.0)))
+	var kip := _label("KNOWLEDGE IS POWER", 20, Color(0.6, 0.85, 1.0))
+	kip.add_theme_font_override("font", Look.serif_bold())
+	v.add_child(kip)
 	_knowledge = GridContainer.new()
 	_knowledge.columns = 2
 	_knowledge.add_theme_constant_override("h_separation", 36)
@@ -186,13 +206,17 @@ func _build() -> void:
 	var fw_row := HBoxContainer.new()
 	fw_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	fw_row.add_theme_constant_override("separation", 18)
-	fw_row.add_child(_label("MEATHEAD'S FIREWALL (Left / Right):", 22, MEAT_COLOR))
-	_firewall_label = _label("", 26, Color.WHITE)
+	var fw := _label("MEATHEAD'S FIREWALL (Left / Right):", 28, MEAT_COLOR)
+	fw.add_theme_font_override("font", Look.punch())
+	fw_row.add_child(fw)
+	_firewall_label = _label("", 30, Color.WHITE)
+	_firewall_label.add_theme_font_override("font", Look.punch())
 	fw_row.add_child(_firewall_label)
 	v.add_child(fw_row)
 	_firewall_desc = _label("", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(_firewall_desc)
 
-	_start_label = _label("Press ENTER or SPACE to start", 28, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+	_start_label = _label("Press ENTER or SPACE to start", 26, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+	_start_label.add_theme_font_override("font", Look.serif_bold())
 	v.add_child(_start_label)
 

@@ -462,6 +462,7 @@ func test_glossary_covers_every_term() -> void:
 		terms.append(p.word)
 	for t in terms:
 		check(Levels.meaning(t) != "", "glossary explains %s" % t)
+		check(Levels.say(t) != "", "glossary says how to pronounce %s" % t)
 	for l in Levels.LIST:
 		check(ResourceLoader.exists(l.scene), "level scene exists: %s" % l.scene)
 
@@ -564,7 +565,7 @@ func test_piano_hushes() -> void:
 			other.hushed = true # Parked eggs out of the AI's way, so only `e` is a candidate.
 	place(e, tile + Vector3(0, 0.7, 0)); place(m, tile + Vector3(0, 1, 2.5))
 	await frames(3)
-	check(e.hushed and e.get_node("MeshInstance3D").material_override.albedo_color.a < 0.5, "piano hushes and fades the egg")
+	check(e.hushed and e.look.hush_amount() > 0.5, "piano hushes and fades the egg")
 	check(not m.try_grab(), "hushed egg can't be grabbed")
 	check(m._ai_pick_target(null) == null, "AI can't find a hushed egg")
 	place(e, Vector3(-5, 0.7, 5))

@@ -15,9 +15,9 @@ signal cracked(egghead)
 @export var bot_auto_escape_time: float = 4.0
 
 const BASE_DAMP := 5.0
-const PLAYER_COLOR := Color(1.0, 0.8, 0.2)
-const BOT_COLOR := Color(0.95, 0.92, 0.82)
-const STUN_COLOR := Color(1.0, 0.25, 0.25)
+const PLAYER_COLOR := Color(1.0, 0.92, 0.7)
+const BOT_COLOR := Look.EGG_SHELL
+const STUN_COLOR := Color(1.0, 0.62, 0.55)
 
 var stun_timer: float = 0.0
 var is_typing: bool = false
@@ -32,7 +32,8 @@ var hushed: bool = false ## Set by Piano tiles: the Meathead can't find (target 
 var inked: bool = false ## Standing in press ink: slowed.
 var spawn_point: Vector3
 
-var _body_material: StandardMaterial3D
+var look: EggLook ## The visible egg (shell, eyes, hair).
+static var _next_hair: int = 0 ## Bots cycle through the academic hair styles.
 var _respawn_timer: float = 0.0
 var _held_timer: float = 0.0
 var _struggle_presses: int = 0
@@ -56,9 +57,14 @@ func _ready() -> void:
 	spawn_point = global_position
 	_bot_courage = randf_range(0.5, 1.5)
 
-	_body_material = StandardMaterial3D.new()
-	_body_material.albedo_color = PLAYER_COLOR if is_player else BOT_COLOR
-	$MeshInstance3D.material_override = _body_material
+	look = EggLook.new()
+	look.name = "Look"
+	add_child(look)
+	look.setup(is_player, 1 + _next_hair % 6) # Hair 0 (mortarboard) is the player's.
+	look.scale = Vector3.ONE * 1.2 # Read better from the overview camera.
+	look.position.y = 0.13 # Keep the bigger egg standing on the floor.
+	if not is_player:
+		_next_hair += 1
 	if has_node("Marker"):
 		$Marker.visible = is_player
 
@@ -67,7 +73,8 @@ func set_greased(val: bool) -> void:
 	linear_damp = 0.0 if is_greased else BASE_DAMP
 
 func _restore_color() -> void:
-	_body_material.albedo_color = Color(PLAYER_COLOR if is_player else BOT_COLOR, 0.3 if hushed else 1.0)
+	look.set_tint(PLAYER_COLOR if is_player else BOT_COLOR)
+	look.set_stunned(false)
 
 func set_thrown(val: bool) -> void:
 	is_thrown = val
@@ -81,8 +88,7 @@ func set_held(val: bool) -> void:
 
 func set_hushed(val: bool) -> void:
 	hushed = val
-	_body_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if val else BaseMaterial3D.TRANSPARENCY_DISABLED
-	_body_material.albedo_color.a = 0.3 if val else 1.0
+	look.set_hush(0.7 if val else 0.0)
 
 func set_inked(val: bool) -> void:
 	inked = val
@@ -155,7 +161,8 @@ func apply_stun(duration: float, knockback: Vector3) -> void:
 	if is_cracked:
 		return
 	is_typing = false
-	_body_material.albedo_color = Color(STUN_COLOR, _body_material.albedo_color.a)
+	look.set_tint(STUN_COLOR)
+	look.set_stunned(true)
 	stun_timer = max(stun_timer, duration)
 	apply_impulse(knockback)
 
@@ -172,6 +179,7 @@ func crack() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	cracked.emit(self)
+	Fx.crack_burst(get_parent(), global_position)
 	var game = get_tree().get_first_node_in_group("game")
 	if game:
 		game.on_egghead_cracked(self)
@@ -187,7 +195,7 @@ func _respawn() -> void:
 	set_hushed(false)
 	inked = false
 	set_greased(false)
-	_body_material.albedo_color = PLAYER_COLOR if is_player else BOT_COLOR
+	_restore_color()
 	global_position = spawn_point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO

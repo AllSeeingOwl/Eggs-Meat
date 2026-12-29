@@ -104,6 +104,8 @@ const GLOSSARY := {
 	"PIANO": "soft, quiet",
 	"ALLEGRO": "fast and lively",
 	"ADAGIO": "slow and stately",
+	# Geology
+	"OBSIDIAN": "glassy black rock made when lava cools fast",
 	# Engineering
 	"TENSILE": "about stretching force: how hard you can pull before it breaks",
 	"TRUSS": "a frame of triangles that spreads a load",
@@ -134,6 +136,24 @@ const GLOSSARY := {
 	"FLAW": "a weakness or fault",
 }
 
+## How to say each term (the Blueprint's "FORTE | Loud - For-tay" format).
+## Stressed syllable in capitals.
+const SAY := {
+	"CRESCENDO": "kreh-SHEN-doh", "STACCATO": "stuh-KAH-toh", "LEGATO": "leh-GAH-toh",
+	"TEMPO": "TEM-poh", "CODA": "KOH-duh", "RUBATO": "roo-BAH-toh", "OCTAVE": "OCK-tiv",
+	"ARPEGGIO": "ar-PEH-jee-oh", "CADENZA": "kuh-DEN-zuh", "SFORZANDO": "sfort-SAHN-doh",
+	"FORTISSIMO": "for-TISS-ee-moh", "PIANO": "pee-AH-noh", "ALLEGRO": "uh-LEG-roh",
+	"ADAGIO": "uh-DAH-jee-oh",
+	"TENSILE": "TEN-sile", "TRUSS": "TRUSS", "CANTILEVER": "KAN-tih-lee-ver",
+	"KEYSTONE": "KEE-stone", "GIRDER": "GUR-der", "RIVET": "RIV-it", "ALLOY": "AL-oy",
+	"ARCH": "ARCH", "FULCRUM": "FULL-krum", "TORQUE": "TORK",
+	"HABEAS CORPUS": "HAY-bee-us KOR-pus", "SUBPOENA": "suh-PEE-nuh",
+	"KERNING": "KUR-ning", "LIGATURE": "LIG-uh-cher", "PLATEN": "PLAT-en",
+	"TYMPAN": "TIM-pan", "FRISKET": "FRISK-it", "QUOIN": "KOYN", "CHASE": "CHAYSS",
+	"COMPOSITOR": "kum-POZ-ih-ter", "MATRIX": "MAY-triks", "GUTENBERG": "GOO-ten-burg",
+	"FIAT": "FEE-at", "WAFT": "WAHFT", "FLAW": "FLAW", "OBSIDIAN": "ob-SID-ee-un",
+}
+
 static func index_of(id: String) -> int:
 	for i in LIST.size():
 		if LIST[i].id == id:
@@ -143,7 +163,15 @@ static func index_of(id: String) -> int:
 static func meaning(term: String) -> String:
 	return GLOSSARY.get(term, "")
 
-## "CRESCENDO  -  gradually getting louder" (or just the term if unknown).
+static func say(term: String) -> String:
+	return SAY.get(term, "")
+
+## "CRESCENDO  |  gradually getting louder  -  kreh-SHEN-doh" (or just the term if unknown).
 static func rosetta(term: String) -> String:
 	var m := meaning(term)
-	return term if m == "" else "%s  -  %s" % [term, m]
+	if m == "":
+		return term
+	var text := "%s  |  %s" % [term, m]
+	if say(term) != "" and say(term).to_upper() != term: # "TRUSS - TRUSS" adds nothing.
+		text += "  -  " + say(term)
+	return text

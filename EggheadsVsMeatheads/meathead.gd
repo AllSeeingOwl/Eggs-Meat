@@ -44,8 +44,14 @@ var _ai_target: Node3D = null
 var _ai_rest: float = 0.0 ## Lumbering pause after an attack so Eggheads get breathing room.
 var _ai_lure: Node3D = null ## Level sabotage spot (turntable to scratch, gearbox to jam) we're heading for.
 
+var look: MeatLook ## The visible wrestler and its Intimidation Aura.
+
 func _ready() -> void:
 	add_to_group("meathead")
+	look = MeatLook.new()
+	look.name = "Look"
+	add_child(look)
+	look.setup(flop_radius)
 	collision_mask = 3 # Default world (1) + Habeas Corpus barrier (2).
 	contact_monitor = true
 	max_contacts_reported = 5
@@ -203,9 +209,10 @@ func yeet(direction: Vector3) -> void:
 		if body.has_method("set_thrown"):
 			body.set_thrown(true)
 		_juice("yeet", 0.15)
+		Fx.popup(get_parent(), global_position, "YEET!", Color(1, 0.85, 0.2))
 		var game = get_tree().get_first_node_in_group("game")
 		if game:
-			game.add_heat(1, "YEET!")
+			game.add_heat(1) # The world popup says YEET!
 
 func spill_grease() -> bool:
 	if grease_cooldown_timer > 0.0 or stun_timer > 0.0:
@@ -232,6 +239,9 @@ func belly_flop() -> int:
 		if away.length() <= flop_radius:
 			e.apply_stun(2.5, away.normalized() * 6.0 + Vector3(0, 4, 0))
 			hits += 1
+	look.squash()
+	Fx.shockwave(get_parent(), global_position, flop_radius, Color(1, 0.35, 0.2))
+	Fx.popup(get_parent(), global_position, "BELLY-FLOP!", Color(1, 0.4, 0.3))
 	var game = get_tree().get_first_node_in_group("game")
 	if game:
 		game.on_belly_flop(self, hits)
@@ -295,6 +305,7 @@ func _on_body_entered(body: Node) -> void:
 			body.linear_velocity = Vector3.ZERO
 			apply_stun(1.0, -flat.normalized() * 4.0)
 			_juice("splat", 0.3)
+			Fx.popup(get_parent(), body.global_position, "BONK!", Color(0.7, 0.85, 1))
 		else:
 			body.crack()
 

@@ -22,6 +22,31 @@ The details below describe each level and its controls.
 
 ![Title screen: pick a level (Up/Down), how-to-play for that level, and the Meathead's Firewall](docs/title-screen.png)
 
+### How it looks, and why
+
+![Close-up: the gold-veined player egg in a mortarboard and bot Eggheads in academic hair, a cracked egg bursting into letters and confetti, and the masked Meathead holding an egg overhead inside its red aura](docs/characters.png)
+
+The visual style follows *The Architectural Blueprint for Eggheads vs. Meatheads*: the rules are shown in the
+world, not in menus. Everything is built from primitives and shaders in code (no model or texture files).
+
+- **Two sides you can tell apart at a glance.** Eggheads are ivory eggs in academic "Hair": a judge's wig,
+  a beret, Einstein tufts, spectacles, a laurel wreath. Your egg wears the mortarboard and has **gold-leaf
+  veins**, the doc's marker for a high-tier Egghead. The Meathead is a masked wrestling **Heel** whose pose
+  shows what it's doing: leaning into a charge, an egg held overhead, squashed flat after a belly-flop.
+  The two sides have their own fonts too: classical serif for Eggheads, wrestling poster for the Meathead.
+- **No health bars.** Stunned eggs grow hairline cracks and see stars. A cracked egg bursts into confetti and
+  floating-letter **"Knowledge Particles"**, then respawns in **THE LIBRARY**. The Meathead starts in **THE GYM**.
+- **Intimidation Aura.** A red ring pulses round the Meathead at exactly its belly-flop reach. As it closes in
+  on you, the screen loses its colour and the edges turn red.
+- **Rosetta Stone.** Every term you score with flashes on a parchment card with its meaning and how to say it
+  (`ADAGIO | slow and stately - uh-DAH-jee-oh`). Tiles carry the icons from the doc: a fast-forward on
+  **Allegro**, an anvil on **Adagio**, obsidian crystals, and piano keys.
+- **Control Overlay.** For the first seconds of a match, keycap cards show each side its inputs, including
+  the Meathead's deliberately laggy, clumsy controls.
+- **A place per subject.** The record shop has a checkerboard floor, neon and gig posters (band names are music
+  terms). The foundry has riveted steel, sooty brick, pipes, furnace glow and `Fe`-stamped iron. The print shop
+  has planks, bookshelves and freshly printed sheets on a drying line.
+
 ### Riff-Raff Records (basic)
 
 ![Riff-Raff Records: the DJ is scratching a turntable, so the player sees CADENZA backwards](docs/music.png)
@@ -58,7 +83,7 @@ sprays **ink** that slows Eggheads. **HABEAS CORPUS** and **OBSIDIAN** carry ove
 
 ### The Foundry of Force (standard)
 
-![A round in progress: two blocks tempered, the player typing at the Forge with the No Vowels firewall on, the Meathead greasing the Forge](docs/screenshot.png)
+![A round in progress: the second block tempered and its meaning on the Rosetta Stone card, the player typing at the Forge with the No Vowels firewall on, the Meathead standing in its grease slick](docs/screenshot.png)
 
 The original proof of concept. It covers the scope set out in *Proof of Concept Readiness Assessment.txt*:
 
@@ -76,7 +101,7 @@ The original proof of concept. It covers the scope set out in *Proof of Concept 
 
 ## Controls
 
-**Egghead (you, the gold egg with the marker):** `WASD` move · walk onto a station and type the
+**Egghead (you, the gold-veined egg in the mortarboard):** `WASD` move · walk onto a station and type the
 word shown (movement is frozen while typing) · `Esc` step away · mash `WASD` to wriggle out of a grab.
 
 **Meathead:** an AI plays it by default so you can test solo. A second player takes over automatically
@@ -109,7 +134,8 @@ The headless test suite loads the real level scenes and steps physics. It covers
 
 - **Foundry:** grab/yeet/wall-splat, charge-crack/respawn, belly-flop vs Obsidian, Allegro, grease, Habeas Corpus,
   Esc-to-cancel, the forge win condition, the timer loss, struggle-free, Subpoena, Adagio, the No Vowels firewall.
-- **Everywhere:** the title screen and level select, the glossary covering every term, sound synthesis, screen shake.
+- **Everywhere:** the title screen and level select, the glossary covering every term (meaning and pronunciation),
+  sound synthesis, screen shake.
 - **Music:** turntable spin-up and playing, the DJ's backwards scratch, Fortissimo, Piano, and the win.
 - **Press:** kerning at the saw, fusing a ligature on the anvil, printing both pamphlets to win, the gearbox jam
   and ink, stray type returning to the case.
@@ -140,7 +166,7 @@ Web build and publishes it to GitHub Pages. In the repo settings, set Pages' sou
 |---|---|
 | `music.tscn`, `main.tscn`, `press.tscn` | The three levels (`main.tscn` is the Foundry). Each sets `game.gd`'s exports: goal, clock, wording |
 | `game.gd` | Match controller shared by every level: spawning, timer, score/Heat, HUD, win/lose, level switching, restart |
-| `levels.gd` | Level menu entries (name, tier, how-to-play text) and the glossary of every term's meaning |
+| `levels.gd` | Level menu entries (name, tier, how-to-play text) and the glossary of every term's meaning and pronunciation |
 | `egghead.gd` | Player + bot Egghead: movement, crack/respawn, stun, grease, being held, bot AI |
 | `meathead.gd` | Meathead: clumsy movement, charge, grab/yeet, grease, belly-flop, AI |
 | `typing_station.gd` | Shared "stand here and type" logic |
@@ -158,6 +184,13 @@ Web build and publishes it to GitHub Pages. In the repo settings, set Pages' sou
 | `controls.gd` | Autoload that defines every input binding |
 | `sfx.gd` | Autoload that synthesizes all sound effects at startup (no audio files) |
 | `camera.gd` | Arena camera with screen shake (`add_trauma`) |
+| `look.gd` | Art direction: palette, fonts (`fonts/`, all SIL OFL) and helpers for building props from primitives |
+| `egg_look.gd`, `egg_shell.gdshader` | The Egghead model: egg shell, eyes, academic hair, waddle, cracks, gold veins |
+| `meat_look.gd` | The Meathead model: masked wrestler, state poses, Intimidation Aura ring |
+| `arena_dressing.gd`, `arena_surface.gdshader` | Per-level floors, walls, lighting and props; the Library and the Gym |
+| `station_look.gd`, `pad.gdshader` | Glowing station pads and props (forge anvil, lectern, witness rail) |
+| `fx.gd` | One-shot effects: crack burst and letters, shockwaves, comic popups |
+| `control_overlay.gd`, `intimidation.gdshader` | Match-start control overlay; the aura's screen desaturation |
 | `tests/test_suite.gd` | Headless gameplay tests |
 
 ## Not in the PoC (deliberately)
