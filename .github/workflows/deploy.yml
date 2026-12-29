@@ -116,7 +116,10 @@ jobs:
       - name: Install a virtual display
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+          # Godot loads libGL and these X11 libraries at runtime; the image has none of them.
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri \
+            libxcursor1 libxinerama1 libxrandr2 libxi6 libxext6 libxrender1 libxkbcommon0
 
       - name: Import project
         run: |
