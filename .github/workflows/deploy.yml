@@ -31,8 +31,121 @@ jobs:
           grep -q "All .* tests passed" test.log
           ! grep -q "SCRIPT ERROR" test.log
 
+  # Build the browser version on every PR, not just after merge, so a change
+  # that breaks the web export is caught before it reaches the live page.
+  web-build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.2.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Move HTML5 templates into position
+        run: |
+          mkdir -v -p ~/.local/share/godot/export_templates
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Import project
+        run: |
+          cd EggheadsVsMeatheads
+          timeout 300 godot --headless --editor --quit || true
+
+      - name: Export web build
+        run: |
+          mkdir -v -p build/web
+          cd EggheadsVsMeatheads
+          godot --export-release --headless "Web" ../build/web/index.html
+          test -f ../build/web/index.wasm
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          retention-days: 7
+
+  # Boot the web build in headless Chromium (software WebGL): it must reach the
+  # title screen, start a round on Enter, draw a non-blank frame, and log no
+  # script or shader errors. The headless tests can't see shader errors.
+  web-smoke:
+    needs: web-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download web build
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Smoke-test the web build
+        run: node ci/web_smoke.js build/web smoke-out
+
+      - name: Upload smoke-test screenshots and console log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-smoke
+          path: smoke-out
+          retention-days: 14
+
+  # Render the title screen, each level and a character close-up with the
+  # real renderer and attach them to the run, so a PR's look can be reviewed
+  # without running it. For eyes, not a pixel diff: it fails only if a scene
+  # errors out or a shot isn't produced.
+  screenshots:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.2.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install a virtual display
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+
+      - name: Import project
+        run: |
+          cd EggheadsVsMeatheads
+          timeout 300 godot --headless --editor --quit || true
+
+      - name: Render screenshots
+        run: |
+          cd EggheadsVsMeatheads
+          OUT="$GITHUB_WORKSPACE/screenshots" timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 -s res://tests/screenshots.gd 2>&1 | tee shots.log
+          grep -q "All screenshots saved." shots.log
+          ! grep -qE "SCRIPT ERROR|SHADER ERROR" shots.log
+          test "$(ls "$GITHUB_WORKSPACE"/screenshots/*.png | wc -l)" -eq 5
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+          retention-days: 14
+
+      - name: Summary
+        run: |
+          echo "### Screenshots" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the **screenshots** artifact from this run: title screen, the three levels and a character close-up." >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
-    needs: test
+    needs: [test, web-smoke]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

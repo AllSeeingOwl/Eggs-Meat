@@ -101,6 +101,7 @@ func _ready() -> void:
 	else:
 		start_round(Engine.get_meta(META_FIREWALL, "NONE"))
 	Engine.set_meta(META_SKIP_TITLE, false)
+	print("EVM: %s ready" % level_id) # The CI browser smoke test waits for these markers.
 
 ## Title screen "start": either begin this level, or load the one picked.
 func _on_title_start(chosen_level: String, chosen_firewall: String) -> void:
@@ -132,6 +133,7 @@ func start_round(chosen_firewall: String = "NONE") -> void:
 	else:
 		flash(intro_message, 5.0)
 	SoundFX.play_sfx("respawn", 0.0, 0.0)
+	print("EVM: %s round started" % level_id)
 
 func _spawn_egghead(is_player: bool, pos: Vector3) -> Node3D:
 	var e := egghead_scene.instantiate()

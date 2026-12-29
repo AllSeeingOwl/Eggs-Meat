@@ -156,9 +156,30 @@ cd EggheadsVsMeatheads && LEVEL=res://press.tscn SEED=3 godot --headless --fixed
 
 ## Web build / CI
 
-`.github/workflows/deploy.yml` runs the tests on every PR and push. On `main` it then exports the
-Web build and publishes it to GitHub Pages. In the repo settings, set Pages' source to
-**GitHub Actions** for the deploy step to work.
+`.github/workflows/deploy.yml` runs on every PR and push:
+
+| Job | What it checks |
+|---|---|
+| `test` | The headless gameplay test suite (above) |
+| `web-build` | The browser version still exports (on PRs too, not only after merge) |
+| `web-smoke` | Boots that build in headless Chromium: it must reach the title screen, start a round on `Enter`, draw a non-blank frame and log no script or shader errors. Its screenshots and console log are attached to the run as `web-smoke` |
+| `screenshots` | Renders the title screen, each level and a character close-up with the real renderer, attached to the run as `screenshots` for review |
+
+The headless tests use a renderer that draws nothing, so shader mistakes only show up in `web-smoke` and
+`screenshots`. On `main`, once `test` and `web-smoke` pass, the Web build is published to GitHub Pages. In the
+repo settings, set Pages' source to **GitHub Actions** for the deploy step to work.
+
+To run the same checks locally (the README screenshots in `docs/` come from the second one):
+
+```bash
+cd EggheadsVsMeatheads && godot --export-release --headless "Web" ../build/web/index.html && cd .. && node ci/web_smoke.js build/web
+```
+
+```bash
+cd EggheadsVsMeatheads && OUT=../docs xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 -s res://tests/screenshots.gd
+```
+
+The smoke test needs Node and Playwright (`npm install playwright && npx playwright install chromium`).
 
 ## Project layout (`EggheadsVsMeatheads/`)
 
@@ -192,6 +213,8 @@ Web build and publishes it to GitHub Pages. In the repo settings, set Pages' sou
 | `fx.gd` | One-shot effects: crack burst and letters, shockwaves, comic popups |
 | `control_overlay.gd`, `intimidation.gdshader` | Match-start control overlay; the aura's screen desaturation |
 | `tests/test_suite.gd` | Headless gameplay tests |
+| `tests/screenshots.gd` | Renders the README / CI screenshots (needs a display, e.g. xvfb) |
+| `../ci/web_smoke.js` | Browser smoke test for the web export (Playwright) |
 
 ## Not in the PoC (deliberately)
 
