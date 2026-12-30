@@ -298,8 +298,12 @@ func seg_press() -> void:
 	calm_meathead()
 	main.meathead.global_position = Vector3(-12, 1, 10)
 	var press: Node3D = get_nodes_in_group("chase")[0]
-	# Off camera: the crew has set the last pamphlet's type in the chase.
+	# Off camera: the crew has printed the first pamphlet (a press term at the
+	# lever) and set the last one's type in the chase (LIGATURE at the anvil).
+	# Count those words as typed, so the end screen's word list matches.
 	main.score = main.goal - 1
+	main.learn("PLATEN")
+	main.learn("LIGATURE")
 	for bl in get_nodes_in_group("type_block"):
 		if bl.needs_mortise():
 			bl.mortise()

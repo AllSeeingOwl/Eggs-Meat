@@ -19,7 +19,7 @@ work as powers, and where the design is going. The page source is `site/about.ht
 
 [![Gameplay: an Egghead types a music term at a turntable and learns what it means; then the Meathead grabs and yeets one egg, charges another until it cracks into letters, and belly-flops a crowd](docs/trailer.gif)](docs/trailer.mp4)
 
-*Gameplay, recorded from the real game. Click for the full 30-second video, which includes the printing level.*
+*Gameplay, recorded from the real game. Click for the full 30-second video, which includes the printing level and ends on the words learned that round.*
 
 The details below describe each level and its controls.
 
