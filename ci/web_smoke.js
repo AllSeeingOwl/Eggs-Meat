@@ -8,6 +8,8 @@
 //   3. the frame isn't blank, and nothing logged a script/shader error.
 //   4. on an emulated phone, the "play on a computer" screen shows instead,
 //      the game doesn't download, and "Try it here anyway" starts it.
+//   5. the pitch page (about.html) loads with all its images, video and fonts,
+//      and the game page links to it.
 // It saves a screenshot either way, so a failing run shows what went wrong.
 //
 //   node ci/web_smoke.js [build_dir] [out_dir]
@@ -24,6 +26,7 @@ const BOOT_TIMEOUT = 120000; // Software WebGL on a CI runner is slow to compile
 const TYPES = {
   '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm',
   '.pck': 'application/octet-stream', '.png': 'image/png', '.mp4': 'video/mp4',
+  '.ttf': 'font/ttf',
 };
 
 // Godot prints errors through console.error; these are the ones that matter.
@@ -154,6 +157,34 @@ async function frameVariety(browser, png) {
     await ppage.screenshot({ path: path.join(OUT, 'phone-failure.png') }).catch(() => {});
   }
   await phone.close();
+
+  // The pitch page: every image, the video and both fonts must load.
+  const about = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  about.on('console', (m) => logs.push({ type: m.type(), text: `[about] ${m.text()}` }));
+  about.on('pageerror', (e) => logs.push({ type: 'pageerror', text: `[about] ${e}` }));
+  const missing = [];
+  about.on('response', (r) => { if (r.status() >= 400) missing.push(`${r.status()} ${r.url()}`); });
+  try {
+    const linked = await page.evaluate(() => !!document.querySelector('a[href="about.html"]'));
+    if (!linked) failures.push('the game page has no link to about.html');
+    await about.goto(url.replace('index.html', 'about.html'), { waitUntil: 'load' });
+    await about.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
+    await about.evaluate(() => document.fonts.ready);
+    const report = await about.evaluate(() => ({
+      images: document.images.length,
+      broken: [...document.images].filter((i) => !i.naturalWidth).map((i) => i.getAttribute('src')),
+      fonts: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family),
+      video: document.querySelector('video') && document.querySelector('video').readyState,
+    }));
+    await about.screenshot({ path: path.join(OUT, 'about.png'), fullPage: true });
+    console.log(`about: ${report.images} images, fonts ${report.fonts.join(', ') || 'none'}, video readyState ${report.video}`);
+    if (report.images < 5 || report.broken.length) failures.push(`about: broken images ${report.broken.join(', ')}`);
+    if (!report.fonts.some((f) => f.includes('Cinzel')) || !report.fonts.some((f) => f.includes('Bangers'))) failures.push('about: the Cinzel and Bangers fonts did not load');
+    if (missing.length) failures.push(`about: missing files ${missing.join(', ')}`);
+  } catch (e) {
+    failures.push(`about: ${e.message}`);
+  }
+  await about.close();
 
   for (const l of logs) {
     const bad = (l.type === 'error' || l.type === 'pageerror') && FATAL.some((p) => p.test(l.text))

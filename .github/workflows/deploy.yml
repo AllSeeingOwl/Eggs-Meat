@@ -57,7 +57,7 @@ jobs:
           cd EggheadsVsMeatheads
           godot --export-release --headless "Web" ../build/web/index.html
           test -f ../build/web/index.wasm
-          cp ../docs/trailer.mp4 ../build/web/trailer.mp4  # Shown on the phone screen
+          ../ci/site_extras.sh ../build/web  # about.html, plus the media it and the phone screen show
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
@@ -184,7 +184,7 @@ jobs:
           cd EggheadsVsMeatheads
           godot -v --export-release --headless "Web" ../build/web/index.html
           test -f ../build/web/index.wasm
-          cp ../docs/trailer.mp4 ../build/web/trailer.mp4  # Shown on the phone screen
+          ../ci/site_extras.sh ../build/web  # about.html, plus the media it and the phone screen show
 
       - name: Add coi-service-worker
         run: |
