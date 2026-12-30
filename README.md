@@ -11,7 +11,8 @@ letter blocks to learn printing ideas. Pick a level from the opening menu and tr
 before time runs out. First time? The menu starts on **Training**: a guided one-minute round that teaches the
 basics step by step.
 
-[Play the game in your browser](https://allseeingowl.github.io/Eggs-Meat/).
+[Play the game in your browser](https://allseeingowl.github.io/Eggs-Meat/) on a computer: it needs a keyboard. On a
+phone or tablet, the link shows the gameplay video and a button to send the link to your computer instead.
 
 [![Gameplay: an Egghead types a music term at a turntable and learns what it means; then the Meathead grabs and yeets one egg, charges another until it cracks into letters, and belly-flops a crowd](docs/trailer.gif)](docs/trailer.mp4)
 
@@ -169,7 +170,7 @@ cd EggheadsVsMeatheads && LEVEL=res://press.tscn SEED=3 godot --headless --fixed
 |---|---|
 | `test` | The headless gameplay test suite (above) |
 | `web-build` | The browser version still exports (on PRs too, not only after merge) |
-| `web-smoke` | Boots that build in headless Chromium: it must reach the title screen, start a round on `Enter`, draw a non-blank frame and log no script or shader errors. Its screenshots and console log are attached to the run as `web-smoke` |
+| `web-smoke` | Boots that build in headless Chromium: it must reach the title screen, start a round on `Enter`, draw a non-blank frame and log no script or shader errors. Then, as an emulated phone, it must show the "play on a computer" screen with the video, not download the game behind it, and start the game on "Try it here anyway". Its screenshots and console log are attached to the run as `web-smoke` |
 | `screenshots` | Renders the title screen, each level and a character close-up with the real renderer, attached to the run as `screenshots` for review |
 
 A second workflow, `.github/workflows/nightly.yml`, runs every night (and on demand from the Actions tab) with
@@ -192,7 +193,7 @@ repo settings, set Pages' source to **GitHub Actions** for the deploy step to wo
 To run the same checks locally (the README screenshots in `docs/` come from the second one):
 
 ```bash
-cd EggheadsVsMeatheads && godot --export-release --headless "Web" ../build/web/index.html && cd .. && node ci/web_smoke.js build/web
+cd EggheadsVsMeatheads && godot --export-release --headless "Web" ../build/web/index.html && cd .. && cp docs/trailer.mp4 build/web/ && node ci/web_smoke.js build/web
 ```
 
 ```bash
@@ -243,6 +244,7 @@ The smoke test needs Node and Playwright (`npm install playwright && npx playwri
 | `tests/test_suite.gd` | Headless gameplay tests |
 | `tests/screenshots.gd` | Renders the README / CI screenshots (needs a display, e.g. xvfb) |
 | `tests/trailer.gd`, `../ci/make_trailer.sh` | Records the README gameplay video (`docs/trailer.mp4`, `docs/trailer.gif`) |
+| `web/shell.html` | The web page around the game: Godot's default page plus the phone and tablet screen (open `index.html?phone=1` to see it on a computer) |
 | `../ci/web_smoke.js` | Browser smoke test for the web export (Playwright) |
 | `../ci/nightly.sh`, `../ci/balance_report.py` | Nightly soak and balance checks, and the balance bands |
 

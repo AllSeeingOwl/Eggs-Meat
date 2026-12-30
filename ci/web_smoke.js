@@ -6,6 +6,8 @@
 //   1. the game boots to the title screen ("EVM: <level> ready" in the console)
 //   2. Enter starts a round ("EVM: <level> round started")
 //   3. the frame isn't blank, and nothing logged a script/shader error.
+//   4. on an emulated phone, the "play on a computer" screen shows instead,
+//      the game doesn't download, and "Try it here anyway" starts it.
 // It saves a screenshot either way, so a failing run shows what went wrong.
 //
 //   node ci/web_smoke.js [build_dir] [out_dir]
@@ -13,7 +15,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 
 const BUILD = path.resolve(process.argv[2] || 'build/web');
 const OUT = path.resolve(process.argv[3] || 'smoke-out');
@@ -21,7 +23,7 @@ const BOOT_TIMEOUT = 120000; // Software WebGL on a CI runner is slow to compile
 
 const TYPES = {
   '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm',
-  '.pck': 'application/octet-stream', '.png': 'image/png',
+  '.pck': 'application/octet-stream', '.png': 'image/png', '.mp4': 'video/mp4',
 };
 
 // Godot prints errors through console.error; these are the ones that matter.
@@ -126,6 +128,32 @@ async function frameVariety(browser, png) {
     failures.push(e.message);
     await page.screenshot({ path: path.join(OUT, 'failure.png') }).catch(() => {});
   }
+
+  // Phone: the page should show the "play on a computer" screen, and only
+  // fetch the game (index.wasm) once the visitor asks to try it anyway.
+  const phone = await browser.newContext({ ...devices['Pixel 7'] });
+  const ppage = await phone.newPage();
+  ppage.on('console', (m) => logs.push({ type: m.type(), text: `[phone] ${m.text()}` }));
+  ppage.on('pageerror', (e) => logs.push({ type: 'pageerror', text: `[phone] ${e}` }));
+  const fetched = [];
+  ppage.on('request', (r) => fetched.push(r.url()));
+  try {
+    await ppage.goto(url);
+    await ppage.waitForSelector('#phone-gate.show', { timeout: 10000 });
+    await ppage.waitForTimeout(2000); // Let the video show a frame.
+    await ppage.screenshot({ path: path.join(OUT, 'phone.png') });
+    console.log('phone: "play on a computer" screen shown');
+    if (fetched.some((u) => u.endsWith('.wasm'))) failures.push('phone: the game downloaded behind the phone screen');
+    if (!fetched.some((u) => u.endsWith('trailer.mp4'))) failures.push('phone: the page did not load trailer.mp4');
+    await ppage.tap('#phone-gate-anyway');
+    await ppage.waitForSelector('#phone-gate', { state: 'hidden', timeout: 5000 });
+    await ppage.waitForFunction(() => performance.getEntriesByType('resource').some((e) => e.name.endsWith('.wasm')), null, { timeout: 15000 });
+    console.log('phone: "Try it here anyway" starts the game');
+  } catch (e) {
+    failures.push(`phone: ${e.message}`);
+    await ppage.screenshot({ path: path.join(OUT, 'phone-failure.png') }).catch(() => {});
+  }
+  await phone.close();
 
   for (const l of logs) {
     const bad = (l.type === 'error' || l.type === 'pageerror') && FATAL.some((p) => p.test(l.text))

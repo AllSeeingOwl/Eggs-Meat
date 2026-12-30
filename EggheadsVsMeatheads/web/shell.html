@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<!-- Eggheads vs. Meatheads web page: Godot 4.2.1's default shell (godot.html from the
+     export templates) plus a screen for phones and tablets (search "phone-gate"). Set as
+     html/custom_html_shell in export_presets.cfg. -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+body {
+	touch-action: none;
+	margin: 0;
+	border: 0 none;
+	padding: 0;
+	text-align: center;
+	background-color: black;
+}
+
+#canvas {
+	display: block;
+	margin: 0;
+	color: white;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+.godot {
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	color: #e0e0e0;
+	background-color: #3b3943;
+	background-image: linear-gradient(to bottom, #403e48, #35333c);
+	border: 1px solid #45434e;
+	box-shadow: 0 0 1px 1px #2f2d35;
+}
+
+/* Status display */
+
+#status {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	/* don't consume click events - make children visible explicitly */
+	visibility: hidden;
+}
+
+#status-progress {
+	width: 366px;
+	height: 7px;
+	background-color: #38363A;
+	border: 1px solid #444246;
+	padding: 1px;
+	box-shadow: 0 0 2px 1px #1B1C22;
+	border-radius: 2px;
+	visibility: visible;
+}
+
+@media only screen and (orientation:portrait) {
+	#status-progress {
+		width: 61.8%;
+	}
+}
+
+#status-progress-inner {
+	height: 100%;
+	width: 0;
+	box-sizing: border-box;
+	transition: width 0.5s linear;
+	background-color: #202020;
+	border: 1px solid #222223;
+	box-shadow: 0 0 1px 1px #27282E;
+	border-radius: 3px;
+}
+
+#status-indeterminate {
+	height: 42px;
+	visibility: visible;
+	position: relative;
+}
+
+#status-indeterminate > div {
+	width: 4.5px;
+	height: 0;
+	border-style: solid;
+	border-width: 9px 3px 0 3px;
+	border-color: #2b2b2b transparent transparent transparent;
+	transform-origin: center 21px;
+	position: absolute;
+}
+
+#status-indeterminate > div:nth-child(1) { transform: rotate( 22.5deg); }
+#status-indeterminate > div:nth-child(2) { transform: rotate( 67.5deg); }
+#status-indeterminate > div:nth-child(3) { transform: rotate(112.5deg); }
+#status-indeterminate > div:nth-child(4) { transform: rotate(157.5deg); }
+#status-indeterminate > div:nth-child(5) { transform: rotate(202.5deg); }
+#status-indeterminate > div:nth-child(6) { transform: rotate(247.5deg); }
+#status-indeterminate > div:nth-child(7) { transform: rotate(292.5deg); }
+#status-indeterminate > div:nth-child(8) { transform: rotate(337.5deg); }
+
+#status-notice {
+	margin: 0 100px;
+	line-height: 1.3;
+	visibility: visible;
+	padding: 4px 6px;
+	visibility: visible;
+}
+
+/* Phone / tablet screen (Eggheads vs. Meatheads): the game needs a keyboard. */
+
+#phone-gate {
+	display: none;
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	overflow-y: auto;
+	touch-action: auto;
+	box-sizing: border-box;
+	padding: 28px 18px 40px;
+	background: radial-gradient(ellipse at top, #2a1d24, #140d11 70%);
+	color: #f6e8c4;
+	font-family: Georgia, 'Times New Roman', serif;
+}
+
+#phone-gate.show {
+	display: block;
+}
+
+#phone-gate .title {
+	font-size: clamp(24px, 8.5vw, 44px);
+	font-weight: bold;
+	letter-spacing: 1px;
+	line-height: 1.1;
+	margin: 0 0 18px;
+}
+
+#phone-gate .egg { color: #ffc738; }
+#phone-gate .vs { font-style: italic; font-weight: normal; font-size: 0.7em; color: #f6e8c4; }
+#phone-gate .meat { color: #e0473a; font-family: Impact, 'Arial Black', sans-serif; letter-spacing: 2px; }
+
+#phone-gate p {
+	font-size: 18px;
+	line-height: 1.45;
+	max-width: 520px;
+	margin: 0 auto 16px;
+}
+
+#phone-gate video {
+	display: block;
+	width: 100%;
+	max-width: 640px;
+	margin: 6px auto 18px;
+	border: 2px solid #8c6638;
+	border-radius: 10px;
+	background: #000;
+}
+
+#phone-gate button {
+	font: inherit;
+	font-size: 18px;
+	padding: 12px 22px;
+	margin: 6px;
+	border-radius: 10px;
+	cursor: pointer;
+}
+
+#phone-gate .primary {
+	background: #ffc738;
+	color: #21171b;
+	border: 0;
+	font-weight: bold;
+}
+
+#phone-gate .secondary {
+	background: transparent;
+	color: #f6e8c4;
+	border: 1px solid #8c6638;
+	font-size: 15px;
+}
+
+#phone-gate .small {
+	font-size: 14px;
+	opacity: 0.75;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+
+		<div id="phone-gate" role="dialog" aria-labelledby="phone-gate-title">
+			<div class="title" id="phone-gate-title"><span class="egg">EGGHEADS</span> <span class="vs">vs</span> <span class="meat">MEATHEADS</span></div>
+			<p>This game is played with a <b>keyboard</b>: you type real words to score. Open this page on a computer to play.</p>
+			<video id="phone-gate-video" src="trailer.mp4" autoplay muted loop playsinline controls preload="auto"></video>
+			<p class="small">30 seconds of gameplay, recorded from the game itself.</p>
+			<button class="primary" id="phone-gate-share">Send this link to my computer</button><br>
+			<button class="secondary" id="phone-gate-anyway">Try it here anyway</button>
+			<p class="small">(It needs a keyboard to play, and is a download of about 10 MB.)</p>
+		</div>
+		<canvas id="canvas">
+			HTML5 canvas appears to be unsupported in the current browser.<br >
+			Please try updating or use a different browser.
+		</canvas>
+		<div id="status">
+			<div id="status-progress" style="display: none;" oncontextmenu="event.preventDefault();">
+				<div id ="status-progress-inner"></div>
+			</div>
+			<div id="status-indeterminate" style="display: none;" oncontextmenu="event.preventDefault();">
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+			</div>
+			<div id="status-notice" class="godot" style="display: none;"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const INDETERMINATE_STATUS_STEP_MS = 100;
+	const statusProgress = document.getElementById('status-progress');
+	const statusProgressInner = document.getElementById('status-progress-inner');
+	const statusIndeterminate = document.getElementById('status-indeterminate');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = 'hidden';
+
+	let animationCallbacks = [];
+	function animate(time) {
+		animationCallbacks.forEach((callback) => callback(time));
+		requestAnimationFrame(animate);
+	}
+	requestAnimationFrame(animate);
+
+	function animateStatusIndeterminate(ms) {
+		const i = Math.floor((ms / INDETERMINATE_STATUS_STEP_MS) % 8);
+		if (statusIndeterminate.children[i].style.borderTopColor === '') {
+			Array.prototype.slice.call(statusIndeterminate.children).forEach((child) => {
+				child.style.borderTopColor = '';
+			});
+			statusIndeterminate.children[i].style.borderTopColor = '#dfdfdf';
+		}
+	}
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		[statusProgress, statusIndeterminate, statusNotice].forEach((elem) => {
+			elem.style.display = 'none';
+		});
+		animationCallbacks = animationCallbacks.filter(function (value) {
+			return (value !== animateStatusIndeterminate);
+		});
+		switch (mode) {
+		case 'progress':
+			statusProgress.style.display = 'block';
+			break;
+		case 'indeterminate':
+			statusIndeterminate.style.display = 'block';
+			animationCallbacks.push(animateStatusIndeterminate);
+			break;
+		case 'notice':
+			statusNotice.style.display = 'block';
+			break;
+		case 'hidden':
+			break;
+		default:
+			throw new Error('Invalid status mode');
+		}
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		const msg = err.message || err;
+		console.error(msg);
+		setStatusNotice(msg);
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+
+	// Phones and tablets with no mouse or keyboard get a "play on a computer"
+	// screen instead, and the game only downloads if they choose to try it.
+	// ?phone=1 forces the screen (for testing); ?phone=0 skips it.
+	function isTouchOnly() {
+		const force = new URLSearchParams(window.location.search).get('phone');
+		if (force === '1') {
+			return true;
+		}
+		if (force === '0' || !window.matchMedia) {
+			return false;
+		}
+		return window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
+	}
+
+	function showPhoneGate() {
+		const gate = document.getElementById('phone-gate');
+		const video = document.getElementById('phone-gate-video');
+		const share = document.getElementById('phone-gate-share');
+		video.addEventListener('error', () => { video.style.display = 'none'; });
+		share.addEventListener('click', () => {
+			const url = window.location.href.split('?')[0];
+			if (navigator.share) {
+				navigator.share({ title: document.title, text: 'Eggheads vs. Meatheads: play it on a computer', url: url }).catch(() => {});
+			} else if (navigator.clipboard) {
+				navigator.clipboard.writeText(url).then(() => { share.textContent = 'Link copied!'; }, () => { share.textContent = url; });
+			} else {
+				share.textContent = url;
+			}
+		});
+		document.getElementById('phone-gate-anyway').addEventListener('click', () => {
+			video.pause();
+			gate.classList.remove('show');
+			startGodot();
+		});
+		gate.classList.add('show');
+		console.log('EVM: phone screen shown');
+	}
+
+	function startGodot() {
+	const missing = Engine.getMissingFeatures();
+	if (missing.length !== 0) {
+		const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+		displayFailureNotice(missingMsg + missing.join('\n'));
+	} else {
+		setStatusMode('indeterminate');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (total > 0) {
+					statusProgressInner.style.width = `${(current / total) * 100}%`;
+					setStatusMode('progress');
+					if (current === total) {
+						// wait for progress bar animation
+						setTimeout(() => {
+							setStatusMode('indeterminate');
+						}, 500);
+					}
+				} else {
+					setStatusMode('indeterminate');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+			initializing = false;
+		}, displayFailureNotice);
+	}
+	}
+
+	if (isTouchOnly()) {
+		showPhoneGate();
+	} else {
+		startGodot();
+	}
+}());
+		</script>
+	</body>
+</html>
