@@ -57,7 +57,7 @@ jobs:
           cd EggheadsVsMeatheads
           godot --export-release --headless "Web" ../build/web/index.html
           test -f ../build/web/index.wasm
-          cp ../docs/trailer.mp4 ../build/web/trailer.mp4  # Shown on the phone screen
+          ../ci/site_extras.sh ../build/web  # about.html, plus the media it and the phone screen show
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
@@ -134,7 +134,7 @@ jobs:
             godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 -s res://tests/screenshots.gd 2>&1 | tee shots.log
           grep -q "All screenshots saved." shots.log
           ! grep -qE "SCRIPT ERROR|SHADER ERROR" shots.log
-          test "$(ls "$GITHUB_WORKSPACE"/screenshots/*.png | wc -l)" -eq 5
+          test "$(ls "$GITHUB_WORKSPACE"/screenshots/*.png | wc -l)" -eq 6
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
@@ -184,7 +184,7 @@ jobs:
           cd EggheadsVsMeatheads
           godot -v --export-release --headless "Web" ../build/web/index.html
           test -f ../build/web/index.wasm
-          cp ../docs/trailer.mp4 ../build/web/trailer.mp4  # Shown on the phone screen
+          ../ci/site_extras.sh ../build/web  # about.html, plus the media it and the phone screen show
 
       - name: Add coi-service-worker
         run: |

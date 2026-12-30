@@ -16,6 +16,7 @@ const SHOTS := [
 	["screenshot", "res://main.tscn", 6.0, "foundry_typing", false],
 	["press", "res://press.tscn", 20.0, "press_typing", false],
 	["characters", "res://main.tscn", 1.0, "closeup", false],
+	["end-screen", "res://music.tscn", 4.0, "music_end", false],
 ]
 
 var main: Node
@@ -105,6 +106,15 @@ func press_typing() -> void:
 	if anvil.is_typing():
 		for c in "LIGA": anvil.type_char(c)
 	for i in 4: await process_frame
+
+## The end of a won round: the result and the words-learned card.
+func music_end() -> void:
+	for term in ["TEMPO", "CRESCENDO", "STACCATO", "ARPEGGIO"]:
+		main.learn(term)
+	main.score = main.goal - 1
+	main.learn("CODA")
+	main.add_score("CODA", "CODA! A record plays on the Jukebox") # Real path: the 6th record wins.
+	for i in 30: await process_frame
 
 func closeup() -> void:
 	main._overlay_timer = 0.0

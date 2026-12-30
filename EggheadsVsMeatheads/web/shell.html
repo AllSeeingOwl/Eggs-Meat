@@ -184,6 +184,30 @@ body {
 	font-size: 15px;
 }
 
+#phone-gate a {
+	color: #ffc738;
+}
+
+/* "About this game" link in the corner of the game page (computers). */
+#about-link {
+	position: fixed;
+	right: 12px;
+	bottom: 10px;
+	z-index: 5;
+	padding: 4px 10px;
+	border-radius: 8px;
+	background: rgba(20, 13, 17, 0.7);
+	color: #f6e8c4;
+	font: 14px Georgia, 'Times New Roman', serif;
+	text-decoration: none;
+	opacity: 0.6;
+}
+
+#about-link:hover,
+#about-link:focus {
+	opacity: 1;
+}
+
 #phone-gate .small {
 	font-size: 14px;
 	opacity: 0.75;
@@ -193,14 +217,16 @@ body {
 	</head>
 	<body>
 
+		<a id="about-link" href="about.html" target="_blank" rel="noopener">About this game</a>
 		<div id="phone-gate" role="dialog" aria-labelledby="phone-gate-title">
 			<div class="title" id="phone-gate-title"><span class="egg">EGGHEADS</span> <span class="vs">vs</span> <span class="meat">MEATHEADS</span></div>
 			<p>This game is played with a <b>keyboard</b>: you type real words to score. Open this page on a computer to play.</p>
-			<video id="phone-gate-video" src="trailer.mp4" autoplay muted loop playsinline controls preload="auto"></video>
+			<video id="phone-gate-video" src="docs/trailer.mp4" autoplay muted loop playsinline controls preload="auto"></video>
 			<p class="small">30 seconds of gameplay, recorded from the game itself.</p>
 			<button class="primary" id="phone-gate-share">Send this link to my computer</button><br>
 			<button class="secondary" id="phone-gate-anyway">Try it here anyway</button>
 			<p class="small">(It needs a keyboard to play, and is a download of about 10 MB.)</p>
+			<p><a href="about.html">Read about the idea behind the game</a></p>
 		</div>
 		<canvas id="canvas">
 			HTML5 canvas appears to be unsupported in the current browser.<br >

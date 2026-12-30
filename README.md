@@ -14,6 +14,9 @@ basics step by step.
 [Play the game in your browser](https://allseeingowl.github.io/Eggs-Meat/) on a computer: it needs a keyboard. On a
 phone or tablet, the link shows the gameplay video and a button to send the link to your computer instead.
 
+**[The idea in one page](https://allseeingowl.github.io/Eggs-Meat/about.html)**: what the game is for, how the words
+work as powers, and where the design is going. The page source is `site/about.html`.
+
 [![Gameplay: an Egghead types a music term at a turntable and learns what it means; then the Meathead grabs and yeets one egg, charges another until it cracks into letters, and belly-flops a crowd](docs/trailer.gif)](docs/trailer.mp4)
 
 *Gameplay, recorded from the real game. Click for the full 30-second video, which includes the printing level.*
@@ -27,6 +30,10 @@ The details below describe each level and its controls.
 | **The Steam-Powered Press** | Advanced | Printing & History | "Invisible Education" at its strongest: you physically *do* what the word means. |
 
 ![Title screen: Training for first-timers, then pick a level (Up/Down), how-to-play for that level, and the Meathead's Firewall](docs/title-screen.png)
+
+Every round ends on what it taught: the end screen lists each word you typed, with its meaning and how to say it.
+
+![End of a won round in Riff-Raff Records: "Eggheads win! Records played: 6/6", then a card of the words learned this round, from TEMPO (the speed of the music, TEM-poh) to CODA](docs/end-screen.png)
 
 ### How it looks, and why
 
@@ -102,6 +109,7 @@ The original proof of concept. It covers the scope set out in *Proof of Concept 
 | Pre-match Firewall | On the title screen the Meathead side picks **OPEN BOOK** (no sabotage) or **NO VOWELS**: every word Eggheads must type is shown with A/E/I/O/U blanked out (`F_LCR_M`), so they have to know it. |
 | Title / how-to-play | The game opens paused on a title screen with the level menu, explaining both sides, the learning mechanics, and the Firewall choice for the selected level. |
 | Training | The first row of the menu, picked by default until you've finished or skipped it once (remembered in the browser). A guided round in Riff-Raff Records with the clock frozen: a coach card and an arrow take you through walking to a turntable, typing its term (and reading what it means), wriggling free of a grab and dodging a charge, each step waiting until you've done it. Then `Enter` starts the real round; `Tab` skips at any time. |
+| Words learned | The end screen, win or lose, lists every glossary term you typed that round, once each and in order, with its meaning and pronunciation. A round with none says how to learn one. |
 | Fragile vs clumsy physics | Eggheads crack and respawn in the Library after 4s. The Meathead has deliberately delayed input, sluggish turning while charging, and is winded after a belly-flop. |
 | Scoring | Eggheads: blocks tempered (IQ). Meathead: **Heat** from cracks, yeets, splats and flops. |
 | Feedback | Synthesized sound effects for every action and a trauma-based screen shake that scales with impact (cracks, splats and belly-flops hit hardest). |
@@ -142,7 +150,7 @@ The headless test suite loads the real level scenes and steps physics. It covers
 
 - **Foundry:** grab/yeet/wall-splat, charge-crack/respawn, belly-flop vs Obsidian, Allegro, grease, Habeas Corpus,
   Esc-to-cancel, the forge win condition, the timer loss, struggle-free, Subpoena, Adagio, the No Vowels firewall.
-- **Everywhere:** the title screen and level select, the Training walkthrough (every step, and skipping), the glossary covering every term (meaning and pronunciation),
+- **Everywhere:** the title screen and level select, the Training walkthrough (every step, and skipping), the words-learned card on the end screen, the glossary covering every term (meaning and pronunciation),
   sound synthesis, screen shake.
 - **Music:** turntable spin-up and playing, the DJ's backwards scratch, Fortissimo, Piano, and the win.
 - **Press:** kerning at the saw, fusing a ligature on the anvil, printing both pamphlets to win, the gearbox jam
@@ -170,7 +178,7 @@ cd EggheadsVsMeatheads && LEVEL=res://press.tscn SEED=3 godot --headless --fixed
 |---|---|
 | `test` | The headless gameplay test suite (above) |
 | `web-build` | The browser version still exports (on PRs too, not only after merge) |
-| `web-smoke` | Boots that build in headless Chromium: it must reach the title screen, start a round on `Enter`, draw a non-blank frame and log no script or shader errors. Then, as an emulated phone, it must show the "play on a computer" screen with the video, not download the game behind it, and start the game on "Try it here anyway". Its screenshots and console log are attached to the run as `web-smoke` |
+| `web-smoke` | Boots that build in headless Chromium: it must reach the title screen, start a round on `Enter`, draw a non-blank frame and log no script or shader errors. Then, as an emulated phone, it must show the "play on a computer" screen with the video, not download the game behind it, and start the game on "Try it here anyway". Last, the pitch page (`about.html`) must load with all its images, video and fonts. Its screenshots and console log are attached to the run as `web-smoke` |
 | `screenshots` | Renders the title screen, each level and a character close-up with the real renderer, attached to the run as `screenshots` for review |
 
 A second workflow, `.github/workflows/nightly.yml`, runs every night (and on demand from the Actions tab) with
@@ -193,7 +201,7 @@ repo settings, set Pages' source to **GitHub Actions** for the deploy step to wo
 To run the same checks locally (the README screenshots in `docs/` come from the second one):
 
 ```bash
-cd EggheadsVsMeatheads && godot --export-release --headless "Web" ../build/web/index.html && cd .. && cp docs/trailer.mp4 build/web/ && node ci/web_smoke.js build/web
+cd EggheadsVsMeatheads && godot --export-release --headless "Web" ../build/web/index.html && cd .. && ci/site_extras.sh build/web && node ci/web_smoke.js build/web
 ```
 
 ```bash
@@ -244,6 +252,8 @@ The smoke test needs Node and Playwright (`npm install playwright && npx playwri
 | `tests/test_suite.gd` | Headless gameplay tests |
 | `tests/screenshots.gd` | Renders the README / CI screenshots (needs a display, e.g. xvfb) |
 | `tests/trailer.gd`, `../ci/make_trailer.sh` | Records the README gameplay video (`docs/trailer.mp4`, `docs/trailer.gif`) |
+| `../site/about.html` | The pitch page, served beside the game as `about.html` |
+| `../ci/site_extras.sh` | Adds the pitch page, its fonts and the `docs/` media to a web build |
 | `web/shell.html` | The web page around the game: Godot's default page plus the phone and tablet screen (open `index.html?phone=1` to see it on a computer) |
 | `../ci/web_smoke.js` | Browser smoke test for the web export (Playwright) |
 | `../ci/nightly.sh`, `../ci/balance_report.py` | Nightly soak and balance checks, and the balance bands |

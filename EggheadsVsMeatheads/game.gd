@@ -46,6 +46,10 @@ const TRAINING_LEVEL := "music"
 var training: Training = null ## The guided first round, while it runs.
 var winner: String = ""
 var player: Node3D
+## Glossary terms the player typed this round, in order: the end screen's
+## "words you learned" card.
+var learned: Array[String] = []
+const RECAP_ROWS := 8 ## More than this and the card says "...and N more".
 
 @onready var meathead: Node3D = $Meathead
 @onready var camera: Camera3D = $Camera3D
@@ -55,6 +59,12 @@ var _hud_prompt: Label
 var _hud_flash: Label
 var _hud_help: Label
 var _hud_end: Label
+var _hud_keys: Label ## "R rematch  T title screen" under the end cards.
+var _recap_panel: PanelContainer
+var _recap_title: Label
+var _recap_grid: GridContainer
+var _end_box: VBoxContainer ## Result card, recap card and keys, centred together.
+var _end_dim: ColorRect ## Darkens the arena behind the end screen.
 var _flash_timer: float = 0.0
 var _flash_panel: PanelContainer ## Parchment card behind _hud_flash.
 var _top_panel: PanelContainer
@@ -135,6 +145,7 @@ func start_round(chosen_firewall: String = "NONE") -> void:
 	time_left = round_time
 	round_clock = 0.0
 	round_active = true
+	learned.clear()
 	if title_screen:
 		title_screen.queue_free()
 		title_screen = null
@@ -223,6 +234,12 @@ func add_score(term: String, message: String) -> void:
 	if score >= goal:
 		end_round("EGGHEADS")
 
+## A station reports a phrase the player typed. Glossary terms are kept for the
+## end screen (once each); other phrases are ignored.
+func learn(term: String) -> void:
+	if round_active and Levels.meaning(term) != "" and not learned.has(term):
+		learned.append(term)
+
 func on_block_locked(_block: Node3D, word: String) -> void:
 	add_score(word, "%s! Block tempered" % word)
 
@@ -257,14 +274,47 @@ func end_round(who: String) -> void:
 	juice("win" if who == "EGGHEADS" else "lose", 0.3)
 	for s in get_tree().get_nodes_in_group("station"):
 		s.stop_typing()
-	_hud_end.text = "%s WIN!\n\n%s: %d/%d    Heat: %d\n\nR  rematch        T  title screen" % [who, score_noun, score, goal, heat]
+	_flash_timer = 0.0 # The last point's card would sit on top of the result.
+	_hud_end.text = "%s WIN!\n%s: %d/%d    Heat: %d" % [who, score_noun, score, goal, heat]
 	_hud_end.add_theme_font_override("font", Look.serif() if who == "EGGHEADS" else Look.punch())
 	_end_panel.add_theme_stylebox_override("panel", _card(Look.PARCHMENT if who == "EGGHEADS" else Color(0.35, 0.05, 0.06, 0.95),
 		Look.EGG_GOLD if who == "EGGHEADS" else Look.MEAT_RED, 4))
 	_hud_end.add_theme_color_override("font_color", Look.INK if who == "EGGHEADS" else Color(1, 0.9, 0.85))
 	_hud_end.add_theme_constant_override("outline_size", 0 if who == "EGGHEADS" else 8)
-	_end_panel.visible = true
+	_fill_recap()
+	_end_dim.visible = true
+	_end_box.visible = true
 	_hud_end.visible = true
+
+## The end screen's "words you learned" card: each term typed this round, with
+## its meaning and how to say it, so the round ends on what it taught.
+func _fill_recap() -> void:
+	for c in _recap_grid.get_children():
+		_recap_grid.remove_child(c)
+		c.queue_free()
+	if learned.is_empty():
+		_recap_title.text = "No words typed this round"
+		_recap_grid.columns = 1
+		_recap_grid.add_child(_recap_cell("Stand on a station and type its word: you'll learn what it means.", 19, Look.serif(), Look.INK))
+		return
+	_recap_title.text = "WORDS YOU LEARNED THIS ROUND" if learned.size() > 1 else "THE WORD YOU LEARNED THIS ROUND"
+	_recap_grid.columns = 3
+	for term in learned.slice(0, RECAP_ROWS):
+		_recap_grid.add_child(_recap_cell(term, 21, Look.serif_bold(), Look.INK))
+		_recap_grid.add_child(_recap_cell(Levels.meaning(term), 19, Look.serif(), Look.INK))
+		var say := Levels.say(term)
+		_recap_grid.add_child(_recap_cell(say if say.to_upper() != term else "", 17, Look.serif(), Color(Look.INK, 0.65)))
+	if learned.size() > RECAP_ROWS:
+		_recap_grid.add_child(_recap_cell("...and %d more" % (learned.size() - RECAP_ROWS), 17, Look.serif(), Color(Look.INK, 0.65)))
+
+func _recap_cell(text: String, size: int, font: Font, colour: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
 
 ## Play a sound and kick the camera. Central so every impact feels consistent.
 func juice(sound: String, shake: float = 0.0, volume_db: float = 0.0) -> void:
@@ -391,10 +441,65 @@ func _build_hud() -> void:
 	_overlay.visible = false
 	root.add_child(_overlay)
 
-	_hud_end = _label(44, Control.PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
+	# End screen: the result, the words learned, then the keys, centred as one.
+	_end_dim = ColorRect.new()
+	_end_dim.color = Color(0, 0, 0, 0.55)
+	_end_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_end_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_end_dim.visible = false
+	root.add_child(_end_dim)
+	_end_box = VBoxContainer.new()
+	_end_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_end_box.add_theme_constant_override("separation", 14)
+	root.add_child(_end_box)
+	_end_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_end_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_end_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_end_box.visible = false
+
+	_hud_end = _label(40, Control.PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
 	_hud_end.visible = false
-	_end_panel = _panel(root, _hud_end, Control.PRESET_CENTER, 0, _card(Look.PARCHMENT, Look.EGG_GOLD, 4))
-	_end_panel.visible = false
+	_end_panel = PanelContainer.new()
+	_end_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_end_panel.add_theme_stylebox_override("panel", _card(Look.PARCHMENT, Look.EGG_GOLD, 4))
+	_end_panel.add_child(_hud_end)
+	_end_box.add_child(_end_panel)
+
+	_recap_panel = PanelContainer.new()
+	_recap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var recap_style := _card(Look.PARCHMENT, Look.PARCHMENT_EDGE, 3)
+	recap_style.content_margin_top = 12
+	recap_style.content_margin_bottom = 16
+	_recap_panel.add_theme_stylebox_override("panel", recap_style)
+	var recap := VBoxContainer.new()
+	recap.add_theme_constant_override("separation", 10)
+	_recap_panel.add_child(recap)
+	_recap_title = Label.new()
+	_recap_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_recap_title.add_theme_font_override("font", Look.serif_bold())
+	_recap_title.add_theme_font_size_override("font_size", 17)
+	_recap_title.add_theme_color_override("font_color", Look.PARCHMENT_EDGE.darkened(0.35))
+	recap.add_child(_recap_title)
+	_recap_grid = GridContainer.new()
+	_recap_grid.add_theme_constant_override("h_separation", 26)
+	_recap_grid.add_theme_constant_override("v_separation", 6)
+	recap.add_child(_recap_grid)
+	_end_box.add_child(_recap_panel)
+
+	_hud_keys = _label(22, Control.PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
+	_hud_keys.add_theme_font_override("font", Look.serif_bold())
+	_hud_keys.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
+	_hud_keys.add_theme_constant_override("outline_size", 0)
+	_hud_keys.text = "R  rematch        T  title screen"
+	var keys_style := _card(Color(0.07, 0.06, 0.09, 0.85), Color(Look.EGG_GOLD, 0.7), 2)
+	keys_style.content_margin_top = 4
+	keys_style.content_margin_bottom = 6
+	var keys_panel := PanelContainer.new()
+	keys_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	keys_panel.add_theme_stylebox_override("panel", keys_style)
+	keys_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	keys_panel.add_child(_hud_keys)
+	_end_box.add_child(keys_panel)
 
 ## Screen desaturation from the Meathead's Intimidation Aura (Blueprint doc):
 ## a warning you feel before you see it.
