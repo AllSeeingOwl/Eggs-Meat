@@ -28,6 +28,10 @@ The details below describe each level and its controls.
 
 ![Title screen: Training for first-timers, then pick a level (Up/Down), how-to-play for that level, and the Meathead's Firewall](docs/title-screen.png)
 
+Every round ends on what it taught: the end screen lists each word you typed, with its meaning and how to say it.
+
+![End of a won round in Riff-Raff Records: "Eggheads win! Records played: 6/6", then a card of the words learned this round, from TEMPO (the speed of the music, TEM-poh) to CODA](docs/end-screen.png)
+
 ### How it looks, and why
 
 ![Close-up: the gold-veined player egg in a mortarboard and bot Eggheads in academic hair, a cracked egg bursting into letters and confetti, and the masked Meathead holding an egg overhead inside its red aura](docs/characters.png)
@@ -102,6 +106,7 @@ The original proof of concept. It covers the scope set out in *Proof of Concept 
 | Pre-match Firewall | On the title screen the Meathead side picks **OPEN BOOK** (no sabotage) or **NO VOWELS**: every word Eggheads must type is shown with A/E/I/O/U blanked out (`F_LCR_M`), so they have to know it. |
 | Title / how-to-play | The game opens paused on a title screen with the level menu, explaining both sides, the learning mechanics, and the Firewall choice for the selected level. |
 | Training | The first row of the menu, picked by default until you've finished or skipped it once (remembered in the browser). A guided round in Riff-Raff Records with the clock frozen: a coach card and an arrow take you through walking to a turntable, typing its term (and reading what it means), wriggling free of a grab and dodging a charge, each step waiting until you've done it. Then `Enter` starts the real round; `Tab` skips at any time. |
+| Words learned | The end screen, win or lose, lists every glossary term you typed that round, once each and in order, with its meaning and pronunciation. A round with none says how to learn one. |
 | Fragile vs clumsy physics | Eggheads crack and respawn in the Library after 4s. The Meathead has deliberately delayed input, sluggish turning while charging, and is winded after a belly-flop. |
 | Scoring | Eggheads: blocks tempered (IQ). Meathead: **Heat** from cracks, yeets, splats and flops. |
 | Feedback | Synthesized sound effects for every action and a trauma-based screen shake that scales with impact (cracks, splats and belly-flops hit hardest). |
@@ -142,7 +147,7 @@ The headless test suite loads the real level scenes and steps physics. It covers
 
 - **Foundry:** grab/yeet/wall-splat, charge-crack/respawn, belly-flop vs Obsidian, Allegro, grease, Habeas Corpus,
   Esc-to-cancel, the forge win condition, the timer loss, struggle-free, Subpoena, Adagio, the No Vowels firewall.
-- **Everywhere:** the title screen and level select, the Training walkthrough (every step, and skipping), the glossary covering every term (meaning and pronunciation),
+- **Everywhere:** the title screen and level select, the Training walkthrough (every step, and skipping), the words-learned card on the end screen, the glossary covering every term (meaning and pronunciation),
   sound synthesis, screen shake.
 - **Music:** turntable spin-up and playing, the DJ's backwards scratch, Fortissimo, Piano, and the win.
 - **Press:** kerning at the saw, fusing a ligature on the anvil, printing both pamphlets to win, the gearbox jam

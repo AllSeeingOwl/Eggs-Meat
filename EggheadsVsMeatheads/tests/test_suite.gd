@@ -28,7 +28,7 @@ func _run() -> void:
 		# Level select + Riff-Raff Records (basic) + The Steam-Powered Press (advanced).
 		"test_level_select", "test_glossary_covers_every_term",
 		"test_music_setup", "test_turntable_spins_and_plays", "test_dj_scratch_reverses_word",
-		"test_fortissimo_blasts_dj", "test_piano_hushes", "test_music_win", "test_music_soak",
+		"test_fortissimo_blasts_dj", "test_piano_hushes", "test_music_win", "test_words_learned_recap", "test_music_soak",
 		"test_press_setup", "test_kern_block_needs_the_saw", "test_ligature_needs_the_anvil",
 		"test_press_prints_pamphlet_and_wins", "test_gearbox_jam_and_ink", "test_stray_type_returns_to_case",
 		"test_press_soak", "test_training_walkthrough", "test_title_offers_training",
@@ -349,7 +349,7 @@ func test_title_screen_flow() -> void:
 	check(main.title_screen == null, "title screen dismissed")
 	check(main.meathead.ai_enabled, "pressing start doesn't steal the Meathead from the AI")
 	main.end_round("MEATHEADS")
-	check(main._hud_end.text.contains("rematch") and main._hud_end.text.contains("title"), "end screen offers rematch and title")
+	check(main._end_box.visible and main._hud_keys.text.contains("rematch") and main._hud_keys.text.contains("title"), "end screen offers rematch and title")
 
 func test_sounds_synthesized() -> void:
 	var sfx := root.get_node("Sfx")
@@ -606,6 +606,42 @@ func test_music_win() -> void:
 	_type(t, t.target_phrase)
 	check(not main.round_active and main.winner == "EGGHEADS", "eggheads win on the 6th record")
 	check(main._hud_end.text.contains("Records played: 6/6"), "end screen uses the level's wording")
+
+## The end screen lists each glossary term the player typed this round (once,
+## in order) with its meaning; a round with none says how to learn one.
+func test_words_learned_recap() -> void:
+	await _fresh("res://music.tscn")
+	var t: Node3D = tables()[2]
+	park_everyone_else([main.player])
+	meat().ai_enabled = false
+	place(meat(), Vector3(15, 1, -15))
+	t.spin = 1.0
+	await _walk_player_onto(t)
+	var first: String = t.target_phrase
+	_type(t, first)
+	check(main.learned == [first], "a typed term is remembered")
+	main.learn(first)
+	main.learn("NOT A GLOSSARY WORD")
+	check(main.learned.size() == 1, "each term counts once, and non-terms are ignored")
+	t.spin = 1.0
+	for i in 30:
+		await physics_frame
+		if t.is_typing(): break
+	var second: String = t.target_phrase
+	check(t.is_typing() and second != first, "the turntable offers a new term")
+	main.score = main.goal - 1
+	_type(t, second)
+	check(main.winner == "EGGHEADS", "the second record wins the round")
+	check(main.learned == [first, second], "both terms are listed, in order")
+	check(main._end_box.visible and main._recap_title.text.contains("LEARNED"), "end screen shows the words-learned card")
+	var cells: Array = main._recap_grid.get_children()
+	check(cells.size() == 6 and cells[0].text == first and cells[1].text == Levels.meaning(first) \
+		and cells[3].text == second and cells[4].text == Levels.meaning(second), "each row is the term and its meaning")
+	check(main._flash_timer <= 0.0, "the last point's card doesn't cover the end screen")
+	main.start_round()
+	check(main.learned.is_empty(), "a new round starts a new list")
+	main.end_round("MEATHEADS")
+	check(main._recap_title.text.begins_with("No words"), "a round with no words says so")
 
 func test_music_soak() -> void:
 	await _fresh("res://music.tscn", int(OS.get_environment("SOAK_SEED")) if OS.get_environment("SOAK_SEED") != "" else 1)

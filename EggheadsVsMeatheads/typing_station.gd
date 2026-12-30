@@ -90,6 +90,10 @@ func type_char(c: String) -> void:
 		var egghead := active_egghead
 		stop_typing()
 		_cancelled_by = null
+		# Before on_success, which may end the round: the end screen lists it.
+		var game = get_tree().get_first_node_in_group("game")
+		if game and game.has_method("learn"):
+			game.learn(target_phrase)
 		on_success()
 		phrase_completed.emit(self)
 		# Let the same player go again straight away if the station allows it.
